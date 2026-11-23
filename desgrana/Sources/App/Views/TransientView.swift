@@ -63,7 +63,8 @@ struct TransientView: View {
                     DAWButtonsView(dir: dir,
                                   duration: duration,
                                   sampleRate: Double(vm.sessionInfo?.sampleRate ?? 48_000),
-                                  markers: vm.lastMarkers)
+                                  markers: vm.lastMarkers,
+                                  colors: vm.lastOutputColors)
                         .padding(.top, 4)
                     Spacer(minLength: 8)
                 }

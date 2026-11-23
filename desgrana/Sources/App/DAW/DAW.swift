@@ -45,7 +45,8 @@ func openInDAW(
     dir: URL,
     duration: Double,
     sampleRate: Double,
-    markers: [(time: Double, name: String)]
+    markers: [(time: Double, name: String)],
+    colors: [String: TrackColor]
 ) {
     switch daw.mode {
     case .reaper:
@@ -53,7 +54,7 @@ func openInDAW(
         guard !wavs.isEmpty,
               let rppURL = try? generateRPP(wavs: wavs.map { ($0, channelCount(of: $0)) },
                                             duration: duration, sampleRate: sampleRate,
-                                            markers: markers, outputDir: dir)
+                                            markers: markers, outputDir: dir, colors: colors)
         else { return }
         NSWorkspace.shared.open(rppURL)
 
@@ -62,7 +63,7 @@ func openInDAW(
         guard !wavs.isEmpty,
               let ardourURL = try? generateArdourSession(wavs: wavs.map { ($0, channelCount(of: $0)) },
                                                         duration: duration, sampleRate: sampleRate,
-                                                        markers: markers, outputDir: dir)
+                                                        markers: markers, outputDir: dir, colors: colors)
         else { return }
         NSWorkspace.shared.open(ardourURL)
 
@@ -96,6 +97,7 @@ struct DAWButtonsView: View {
     let duration: Double
     let sampleRate: Double
     let markers: [(time: Double, name: String)]
+    let colors: [String: TrackColor]
 
     @State private var daws: [DAWInfo] = []
 
@@ -109,7 +111,7 @@ struct DAWButtonsView: View {
                     ForEach(daws) { daw in
                         Button(daw.name) {
                             openInDAW(daw, dir: dir, duration: duration, sampleRate: sampleRate,
-                                      markers: markers)
+                                      markers: markers, colors: colors)
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.large)

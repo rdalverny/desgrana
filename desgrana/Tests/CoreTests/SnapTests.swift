@@ -302,6 +302,93 @@ final class SnapTests: XCTestCase {
         XCTAssertEqual(info.channelNames[8], "OH")
     }
 
+    // MARK: - Channel colors
+
+    // Wing palette, WING remote protocols v3.1.0-3, appendix "WING Colors".
+    private let green  = TrackColor(red: 0x01, green: 0xB2, blue: 0x3E) // 5
+    private let yellow = TrackColor(red: 0xF2, green: 0xDE, blue: 0x01) // 7
+    private let brown  = TrackColor(red: 0xC0, green: 0x6A, blue: 0x1F) // 8
+    private let red    = TrackColor(red: 0xDE, green: 0x1F, blue: 0x40) // 9
+    private let cyan   = TrackColor(red: 0x00, green: 0xCD, blue: 0xD2) // 4
+    private let grey   = TrackColor(red: 0xE0, green: 0xE0, blue: 0xE0) // 18
+
+    func testColorStripDirect() throws {
+        let info = try snap(channels: ["1": ["col": 7]])
+        XCTAssertEqual(info.channelColors[1], yellow)
+    }
+
+    func testColorDefaultOmitted() throws {
+        let info = try snap(channels: ["1": ["col": 1]])
+        XCTAssertNil(info.channelColors[1])
+    }
+
+    func testColorOutOfPaletteOmitted() throws {
+        let info = try snap(channels: ["1": ["col": 0], "2": ["col": 19], "3": ["col": 18]])
+        XCTAssertNil(info.channelColors[1])
+        XCTAssertNil(info.channelColors[2])
+        XCTAssertEqual(info.channelColors[3], grey)
+    }
+
+    func testColorStripFallbackToInput() throws {
+        let info = try snap(
+            channels: ["1": ["col": 1, "in": ["conn": ["grp": "LCL", "in": 1]]]],
+            io: ["in": ["LCL": ["1": ["col": 4]]]]
+        )
+        XCTAssertEqual(info.channelColors[1], cyan)
+    }
+
+    func testColorStripTakesPriorityOverInput() throws {
+        let info = try snap(
+            channels: ["1": ["col": 5, "in": ["conn": ["grp": "LCL", "in": 1]]]],
+            io: ["in": ["LCL": ["1": ["col": 4]]]]
+        )
+        XCTAssertEqual(info.channelColors[1], green)
+    }
+
+    // Both tracks of a USB stereo source carry the strip color, so an unlinked pair keeps it.
+    func testColorUsbStereoBothTracks() throws {
+        let info = try snap(
+            channels: ["1": ["col": 9, "in": ["conn": ["grp": "USB", "in": 3]]]],
+            io: ["in": ["USB": ["3": ["mode": "ST"]]]]
+        )
+        XCTAssertEqual(info.channelColors[3], red)
+        XCTAssertEqual(info.channelColors[4], red)
+    }
+
+    func testColorCardInput() throws {
+        let io: [String: Any] = [
+            "out": ["CRD": ["1": ["grp": "LCL", "in": 2]]],
+            "in": ["LCL": ["2": ["col": 5]]]
+        ]
+        let info = try snap(channels: ["1": ["col": 9]], io: io)
+        XCTAssertEqual(info.channelColors[1], green)
+    }
+
+    func testColorCardBus() throws {
+        let io: [String: Any] = ["out": ["CRD": [
+            "1": ["grp": "MAIN", "in": 1],
+            "2": ["grp": "MAIN", "in": 2]
+        ]]]
+        let main: [String: Any] = ["1": ["name": "MainPA", "col": 9]]
+        let info = try snap(channels: ["1": [:]], io: io, extraAE: ["main": main])
+        XCTAssertEqual(info.channelColors[1], red)
+        XCTAssertEqual(info.channelColors[2], red)
+    }
+
+    // case07: card tracks 1..8 come from USB 1..8 (col 8); tracks 9+ are unrouted.
+    func testRealSnapColors() throws {
+        let snapURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/case07_usb_stereo/session/USB_Stereo.snap")
+        let info = try parseSnap(at: snapURL)
+
+        for track in 1...8 {
+            XCTAssertEqual(info.channelColors[track], brown, "track \(track)")
+        }
+        XCTAssertNil(info.channelColors[9])
+    }
+
     // MARK: - Scene and show names
 
     func testActiveSceneWindowsPath() throws {

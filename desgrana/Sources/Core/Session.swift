@@ -174,6 +174,21 @@ public struct Session {
         )
     }
 
+    /// Channel colors from the snap, keyed by WAV track number. Empty without a snap.
+    public var channelColors: [Int: TrackColor] {
+        snapInfo?.channelColors ?? [:]
+    }
+
+    /// Output file name to color: each file takes its first source channel's color.
+    public func outputColors(_ outputs: [OutputFile]) -> [String: TrackColor] {
+        var colors: [String: TrackColor] = [:]
+        for file in outputs {
+            guard let first = file.channels.first, let color = channelColors[first] else { continue }
+            colors[file.url.lastPathComponent] = color
+        }
+        return colors
+    }
+
     public var isCustomized: Bool { userOverridePairs != nil }
 
     // MARK: Provenance (for the extraction report)

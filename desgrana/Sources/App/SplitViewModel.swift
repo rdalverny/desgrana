@@ -25,6 +25,7 @@ struct OutputRow: Identifiable {
     let id: Int  // left channel (or channel number for mono)
     let chLabel: String
     let nameLabel: String
+    let color: TrackColor?
     enum Kind { case stereo(left: Int), monoLinkable(ch: Int), monoLinkablePrev(ch: Int), mono }
     let kind: Kind
 }
@@ -45,6 +46,8 @@ class SplitViewModel: ObservableObject {
     /// folder after each extraction. Off by default (nothing is emitted).
     @Published var writeReport: Bool = false
     @Published private(set) var lastMarkers: [(time: Double, name: String)] = []
+    /// Output file name to snap color, for the DAW sessions.
+    @Published private(set) var lastOutputColors: [String: TrackColor] = [:]
     private var cancellables = Set<AnyCancellable>()
 
     init() {
@@ -77,6 +80,7 @@ class SplitViewModel: ObservableObject {
     var fallbackChannelNames: [Int: String] { session.fallbackChannelNames }
     var effectivePairs: [StereoPair] { session.effectivePairs }
     var effectiveChannelNames: [Int: String] { session.effectiveChannelNames }
+    var channelColors: [Int: TrackColor] { session.channelColors }
     var isCustomized: Bool { session.isCustomized }
 
     var sessionName: String {
@@ -101,14 +105,17 @@ class SplitViewModel: ObservableObject {
         case .ambiguous:
             session = Session()
             lastMarkers = []
+            lastOutputColors = [:]
             state = .error("This folder contains several WAV files. Drop a single file, or a session folder.")
         case .empty:
             session = Session()
             lastMarkers = []
+            lastOutputColors = [:]
             state = .error("No WAV takes found in this directory.")
         case .ok(let loaded, let dir):
             session = loaded
             lastMarkers = []
+            lastOutputColors = [:]
             state = .ready(dir)
         }
     }
@@ -212,8 +219,11 @@ class SplitViewModel: ObservableObject {
                     .enumerated()
                     .map { i, s in (time: Double(s) / Double(info?.sampleRate ?? 48_000), name: "Marker \(i + 1)") }
 
+                let outputColors = capturedSession.outputColors(result.outputs)
+
                 await MainActor.run { [weak self] in
                     self?.lastMarkers = markerList
+                    self?.lastOutputColors = outputColors
                     self?.state = .done(
                         channelCount: channelCount,
                         duration: duration,
@@ -237,5 +247,6 @@ class SplitViewModel: ObservableObject {
         session = Session()
         state = .idle
         lastMarkers = []
+        lastOutputColors = [:]
     }
 }

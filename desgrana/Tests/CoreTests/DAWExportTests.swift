@@ -87,6 +87,25 @@ final class DAWExportTests: XCTestCase {
         XCTAssertTrue(content.contains("NAME \"Snare\""))
     }
 
+    private let red = TrackColor(red: 0xDE, green: 0x1F, blue: 0x40)
+
+    // REAPER custom color: 0x1000000 | RGB (macOS/Linux byte order).
+    func testRPPTrackColor() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let wavs: [(url: URL, channels: Int)] = [
+            (dir.appendingPathComponent("Kick.wav"),  1),
+            (dir.appendingPathComponent("Snare.wav"), 1)
+        ]
+        let url = try generateRPP(wavs: wavs, duration: 10, sampleRate: 48000,
+                                  markers: [], outputDir: dir, colors: ["Kick.wav": red])
+        let content = try String(contentsOf: url)
+
+        XCTAssertTrue(content.contains("PEAKCOL 31334208"))
+        XCTAssertEqual(content.components(separatedBy: "PEAKCOL").count - 1, 1, "uncolored track has no PEAKCOL")
+    }
+
     func testRPPMarkerTime() throws {
         let dir = try tmpDir()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -150,6 +169,24 @@ final class DAWExportTests: XCTestCase {
 
         XCTAssertTrue(content.contains("name=\"Kick\""))
         XCTAssertTrue(content.contains("name=\"OH\""))
+    }
+
+    // Ardour color: 0xRRGGBBAA in decimal, on a PresentationInfo child of Route.
+    func testArdourTrackColor() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let wavs: [(url: URL, channels: Int)] = [
+            (dir.appendingPathComponent("Kick.wav"), 1),
+            (dir.appendingPathComponent("OH.wav"),   2)
+        ]
+        let url = try generateArdourSession(wavs: wavs, duration: 10, sampleRate: 48000,
+                                            markers: [], outputDir: dir, colors: ["Kick.wav": red])
+        let content = try String(contentsOf: url)
+
+        XCTAssertTrue(content.contains("<PresentationInfo color=\"3726590207\"/>"))
+        XCTAssertEqual(content.components(separatedBy: "<PresentationInfo").count - 1, 1,
+                       "uncolored track has no PresentationInfo")
     }
 
     func testArdourStereoChannelCount() throws {

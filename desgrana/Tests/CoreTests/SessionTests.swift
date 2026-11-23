@@ -71,6 +71,29 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(session.effectivePairs, [], "override of [] must win over snap-derived")
     }
 
+    func testChannelColorsFromSnap() {
+        let red = TrackColor(red: 0xDE, green: 0x1F, blue: 0x40)
+        let snap = SnapInfo(hwStereoPairs: [], channelNames: [:], sceneName: nil, showName: nil,
+                            channelColors: [3: red])
+        XCTAssertEqual(Session(snapInfo: snap).channelColors, [3: red])
+        XCTAssertEqual(Session().channelColors, [:])
+    }
+
+    // An output file takes its first source channel's color, keyed by file name.
+    func testOutputColors() {
+        let red = TrackColor(red: 0xDE, green: 0x1F, blue: 0x40)
+        let snap = SnapInfo(hwStereoPairs: [], channelNames: [:], sceneName: nil, showName: nil,
+                            channelColors: [3: red])
+        let dir = URL(fileURLWithPath: "/out")
+        let outputs = [
+            OutputFile(url: dir.appendingPathComponent("OH.wav"), trackNames: [], kind: .stereo(left: 2, right: 3),
+                       channels: [3, 4]),
+            OutputFile(url: dir.appendingPathComponent("Kick.wav"), trackNames: [], kind: .mono(ch: 0),
+                       channels: [1])
+        ]
+        XCTAssertEqual(Session(snapInfo: snap).outputColors(outputs), ["OH.wav": red])
+    }
+
     func testChannelCountPrefersSeLogThenInferred() {
         XCTAssertEqual(Session(inferredChannels: 16).channelCount, 16)
         XCTAssertEqual(Session().channelCount, 0)

@@ -13,6 +13,18 @@ public struct StereoPair: Equatable {
     }
 }
 
+/// Console channel color, 8-bit sRGB.
+public struct TrackColor: Equatable {
+    public let red: UInt8
+    public let green: UInt8
+    public let blue: UInt8
+    public init(red: UInt8, green: UInt8, blue: UInt8) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+}
+
 /// One written output file: its URL, per-channel track names (1 entry for a mono
 /// file, 2 for a stereo L/R file; empty when the source channel had no name), its
 /// kind, and the 1-indexed source channels it draws from.

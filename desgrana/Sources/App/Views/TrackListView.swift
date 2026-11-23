@@ -29,6 +29,7 @@ struct TrackListView: View {
     private func buildRows() -> [OutputRow] {
         let pairs          = vm.effectivePairs
         let names          = vm.effectiveChannelNames
+        let colors         = vm.channelColors
         let total          = vm.sessionInfo?.numChannels ?? vm.inferredChannels ?? 0
         let pairedChannels = Set(pairs.flatMap { [$0.left, $0.right] })
         var rows: [OutputRow] = []
@@ -39,6 +40,7 @@ struct TrackListView: View {
                 id: pair.left,
                 chLabel: String(format: "ch %02d–%02d", pair.left, pair.right),
                 nameLabel: nameStr,
+                color: colors[pair.left],
                 kind: .stereo(left: pair.left)
             ))
         }
@@ -53,6 +55,7 @@ struct TrackListView: View {
                     id: ch,
                     chLabel: String(format: "ch %02d", ch),
                     nameLabel: names[ch] ?? "",
+                    color: colors[ch],
                     kind: kind
                 ))
             }
@@ -77,6 +80,10 @@ struct TrackListView: View {
                         .foregroundStyle(.secondary)
                         .frame(width: 46, alignment: .leading)
                         .padding(.leading, 3)
+                        Circle()
+                            .fill(row.color.map(Color.init) ?? .clear)
+                            .frame(width: 8, height: 8)
+                            .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
                         Text(row.nameLabel.isEmpty ? row.chLabel : row.nameLabel)
                             .foregroundStyle(row.nameLabel.isEmpty ? .tertiary : .primary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -145,5 +152,16 @@ struct TrackListView: View {
                 endPoint: .bottom
             )
         )
+    }
+}
+
+private extension Color {
+    private static let componentMax = Double(UInt8.max)
+
+    init(_ track: TrackColor) {
+        self.init(.sRGB,
+                  red: Double(track.red) / Self.componentMax,
+                  green: Double(track.green) / Self.componentMax,
+                  blue: Double(track.blue) / Self.componentMax)
     }
 }

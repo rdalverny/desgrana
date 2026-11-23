@@ -18,12 +18,35 @@ func rppQuote(_ s: String) -> String {
 /// Generates a Reaper .rpp session file referencing the given WAV files.
 /// Note: verify MARKER line syntax against a real .rpp saved by Reaper before shipping —
 /// the structure below matches Reaper 6+ community docs but minor version differences exist.
+/// Track color encodings of the DAW session formats.
+private extension TrackColor {
+    /// REAPER "custom color" flag: without it the color is stored but not used.
+    static let reaperCustomFlag: UInt32 = 0x0100_0000
+    static let opaqueAlpha: UInt32 = 0xFF
+
+    /// REAPER PEAKCOL: native color | custom flag. Native is 0xRRGGBB on macOS/Linux
+    /// (SWELL RGB macro); Windows uses 0xBBGGRR, so colors show R/B swapped there.
+    var reaperPeakColor: UInt32 {
+        Self.reaperCustomFlag | rgb
+    }
+
+    /// Ardour PresentationInfo color: 0xRRGGBBAA.
+    var ardourColor: UInt32 {
+        rgb << 8 | Self.opaqueAlpha
+    }
+
+    private var rgb: UInt32 {
+        UInt32(red) << 16 | UInt32(green) << 8 | UInt32(blue)
+    }
+}
+
 public func generateRPP(
     wavs: [(url: URL, channels: Int)],
     duration: Double,
     sampleRate: Double,
     markers: [(time: Double, name: String)],
-    outputDir: URL
+    outputDir: URL,
+    colors: [String: TrackColor] = [:]
 ) throws -> URL {
     let timestamp = Int(Date().timeIntervalSince1970)
 
@@ -39,7 +62,12 @@ public func generateRPP(
         let trackName = wav.url.deletingPathExtension().lastPathComponent
         lines += [
             "  <TRACK \(guid())",
-            "    NAME \(rppQuote(trackName))",
+            "    NAME \(rppQuote(trackName))"
+        ]
+        if let color = colors[wav.url.lastPathComponent] {
+            lines.append("    PEAKCOL \(color.reaperPeakColor)")
+        }
+        lines += [
             "    <ITEM",
             "      POSITION 0",
             String(format: "      LENGTH %.6f", duration),
@@ -132,13 +160,15 @@ public func generateArdourSession(
     duration: Double,
     sampleRate: Double,
     markers: [(time: Double, name: String)],
-    outputDir: URL
+    outputDir: URL,
+    colors: [String: TrackColor] = [:]
 ) throws -> URL {
     struct Track {
         let wav: URL
         let name: String
         let frames: Int64
         let channels: Int
+        let color: TrackColor?
         let sourceID: Int
         let regionID: Int
         let playlistID: Int
@@ -157,6 +187,7 @@ public func generateArdourSession(
             name: wav.url.deletingPathExtension().lastPathComponent,
             frames: sessionFrames,
             channels: wav.channels,
+            color: colors[wav.url.lastPathComponent],
             sourceID: nextID(), regionID: nextID(),
             playlistID: nextID(), routeID: nextID(), diskstreamID: nextID()
         )
@@ -278,7 +309,12 @@ public func generateArdourSession(
                 ("meter-type",          "MeterPeak"),
                 ("saved-meter-point",   "MeterPostFader"),
                 ("mode",                "Normal")
-            ], selfClosing: false) + ">",
+            ], selfClosing: false) + ">"
+        ]
+        if let color = t.color {
+            lines.append("    " + tag("PresentationInfo", [("color", "\(color.ardourColor)")]))
+        }
+        lines += [
             "    " + tag("Diskstream", [
                 ("flags",              "Recordable"),
                 ("playlist",           "\(x(t.name)).1"),

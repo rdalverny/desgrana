@@ -27,6 +27,32 @@ private enum SnapKey {
     static let name    = "name"
     static let mode    = "mode"
     static let busMono = "busmono" // ae_data.<bus>.N.busmono: true when the bus is mono
+    static let color   = "col"
+}
+
+/// Wing color index to sRGB. Values sampled from the swatches in
+/// "WING remote protocols" v3.1.0-3, appendix "WING Colors" (indexes 1..18).
+/// Index 1 (gray blue) is the console default on every entry: treated as unset.
+private enum WingPalette {
+    static let unset = 1
+
+    static let colors: [Int: TrackColor] = [
+        2:  rgb(0x0380FF), 3:  rgb(0x5C32FE), 4:  rgb(0x00CDD2), 5:  rgb(0x01B23E),
+        6:  rgb(0x97CC00), 7:  rgb(0xF2DE01), 8:  rgb(0xC06A1F), 9:  rgb(0xDE1F40),
+        10: rgb(0xFF7A79), 11: rgb(0xFF34F7), 12: rgb(0xA534FE), 13: rgb(0xFDB91A),
+        14: rgb(0x26C4FF), 15: rgb(0xFF5A30), 16: rgb(0x33E6A5), 17: rgb(0x707070),
+        18: rgb(0xE0E0E0),
+    ]
+
+    /// Color for a raw `col` value; nil when absent, unset or outside the palette.
+    static func color(_ raw: Any?) -> TrackColor? {
+        guard let index = raw as? Int, index != unset else { return nil }
+        return colors[index]
+    }
+
+    private static func rgb(_ hex: UInt32) -> TrackColor {
+        TrackColor(red: UInt8(hex >> 16 & 0xFF), green: UInt8(hex >> 8 & 0xFF), blue: UInt8(hex & 0xFF))
+    }
 }
 
 /// Input modes that make an input occupy two consecutive slots (a stereo pair).
@@ -53,6 +79,8 @@ public struct SnapInfo {
     public let sceneName: String?
     /// Show (folder) name extracted from active_scene path (e.g. "ROCK THE END").
     public let showName: String?
+    /// Channel colors keyed by 1-based WAV track number. Unset colors are omitted.
+    public var channelColors: [Int: TrackColor] = [:]
 }
 
 public enum SnapError: Error, CustomStringConvertible {
@@ -97,7 +125,9 @@ public func parseSnap(at url: URL) throws -> SnapInfo {
         let busTables = collectBusTables(ae)
         let names = cardNames(routing: routing, ioIn: ioIn, busTables: busTables)
         let pairs = cardStereoPairs(routing: routing, ioIn: ioIn, busTables: busTables)
-        return SnapInfo(hwStereoPairs: pairs, channelNames: names, sceneName: sceneName, showName: showName)
+        let colors = cardColors(routing: routing, ioIn: ioIn, busTables: busTables)
+        return SnapInfo(hwStereoPairs: pairs, channelNames: names, sceneName: sceneName, showName: showName,
+                        channelColors: colors)
     }
 
     // Otherwise, derive names and pairs from the channel strips.
@@ -106,8 +136,10 @@ public func parseSnap(at url: URL) throws -> SnapInfo {
     let routes   = channelRoutes(channels: ch, sorted: sorted, usbIO: usbIO)
     let usbPairs = collectUsbPairs(sorted: sorted, routes: routes)
     let names    = collectNames(sorted: sorted, routes: routes, usbPairs: usbPairs, ioIn: ioIn)
+    let colors   = collectColors(sorted: sorted, routes: routes, usbPairs: usbPairs, ioIn: ioIn)
 
-    return SnapInfo(hwStereoPairs: usbPairs, channelNames: names, sceneName: sceneName, showName: showName)
+    return SnapInfo(hwStereoPairs: usbPairs, channelNames: names, sceneName: sceneName, showName: showName,
+                    channelColors: colors)
 }
 
 // MARK: - Card recorder routing
@@ -198,6 +230,16 @@ private func cardSourceName(for src: CardSource, ioIn: [String: Any]?, busTables
     return sanitizeChannelName("\(src.group) \(src.input)")
 }
 
+/// Colors each track from its source: the bus entry for a bus, io.in for an input.
+private func cardColors(routing: [Int: CardSource], ioIn: [String: Any]?, busTables: [String: [String: Any]]) -> [Int: TrackColor] {
+    var colors: [Int: TrackColor] = [:]
+    for (track, src) in routing {
+        let entry = busLeg(for: src, busTables: busTables)?.entry ?? inputInfo(for: src, ioIn: ioIn)
+        colors[track] = WingPalette.color(entry?[SnapKey.color])
+    }
+    return colors
+}
+
 /// Pairs consecutive card outputs carrying the L/R legs of one stereo source:
 /// (grp, in) and (grp, in+1). Stereo inputs (mode ST/M/S) and stereo buses.
 private func cardStereoPairs(routing: [Int: CardSource], ioIn: [String: Any]?, busTables: [String: [String: Any]]) -> [StereoPair] {
@@ -241,6 +283,7 @@ private struct ChannelRoute {
     let trackKey: Int       // 1-based WAV track number (= USB input for USB stereo, channel number otherwise)
     let isUsbStereo: Bool
     let name: String?
+    let color: Int?         // ae_data.ch.N.col
     let inputGroup: String? // ae_data.ch.N.in.conn.grp
     let inputNumber: Int?   // ae_data.ch.N.in.conn.in
 }
@@ -256,6 +299,7 @@ private func channelRoutes(
         guard let info = channels["\(n)"] as? [String: Any] else { continue }
         let conn  = (info["in"] as? [String: Any]).flatMap { $0["conn"] as? [String: Any] }
         let name  = info["name"] as? String
+        let color = info[SnapKey.color] as? Int
         let grp   = conn?["grp"] as? String
         let inNum = conn?["in"] as? Int
         if grp == SnapKey.usb,
@@ -263,10 +307,10 @@ private func channelRoutes(
            let mode  = (usbIO?["\(usbIn)"] as? [String: Any])?[SnapKey.mode] as? String,
            SnapMode.isStereo(mode) {
             result[n] = ChannelRoute(trackKey: usbIn, isUsbStereo: true,
-                                     name: name, inputGroup: grp, inputNumber: inNum)
+                                     name: name, color: color, inputGroup: grp, inputNumber: inNum)
         } else {
             result[n] = ChannelRoute(trackKey: n, isUsbStereo: false,
-                                     name: name, inputGroup: grp, inputNumber: inNum)
+                                     name: name, color: color, inputGroup: grp, inputNumber: inNum)
         }
     }
     return result
@@ -326,6 +370,38 @@ private func collectNames(
     }
 
     return names
+}
+
+/// Collects channel colors keyed by WAV track number, mirroring collectNames.
+/// Primary source: ae_data.ch.N.col. Fallback: ae_data.io.in.[grp][in].col.
+/// A USB stereo strip colors both tracks of its pair.
+private func collectColors(
+    sorted: [Int],
+    routes: [Int: ChannelRoute],
+    usbPairs: [StereoPair],
+    ioIn: [String: Any]?
+) -> [Int: TrackColor] {
+    var colors: [Int: TrackColor] = [:]
+    let usbRightTracks = Set(usbPairs.map(\.right))
+
+    for n in sorted {
+        guard let route = routes[n],
+              !usbRightTracks.contains(route.trackKey),
+              colors[route.trackKey] == nil,
+              let color = WingPalette.color(route.color) ?? inputColor(for: route, ioIn: ioIn)
+        else { continue }
+
+        colors[route.trackKey] = color
+        if route.isUsbStereo { colors[route.trackKey + 1] = color }
+    }
+    return colors
+}
+
+/// Color of the io.in source a channel strip is connected to.
+private func inputColor(for route: ChannelRoute, ioIn: [String: Any]?) -> TrackColor? {
+    guard let group = route.inputGroup, let input = route.inputNumber else { return nil }
+    let info = inputInfo(for: CardSource(group: group, input: input), ioIn: ioIn)
+    return WingPalette.color(info?[SnapKey.color])
 }
 
 /// Extracts scene and show names from an active_scene path
