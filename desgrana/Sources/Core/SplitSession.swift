@@ -9,8 +9,32 @@ import Foundation
 
 private struct Track {
     let spec: OutputSpec
-    let writer: WAVWriter
+    let format: WAVFormat
+    let metadata: [(id: String, payload: Data)]
+    /// Opened at the first block holding a non-zero byte: a silent track writes nothing.
+    var writer: WAVWriter?
+    /// All-zero frames seen before the writer opened, written as zeros when it does.
+    var leadingFrames: UInt64 = 0
     var hasSignal: Bool = false
+}
+
+/// Opens the track's file and writes the zero frames it skipped. Zeros stand for them
+/// exactly: a block with any non-zero byte (-0.0 included) opens the file.
+private func openTrack(_ track: Track, zeros: UnsafePointer<UInt8>, zerosCount: Int) throws -> WAVWriter {
+    let writer = try WAVWriter(url: track.spec.url, format: track.format, metadata: track.metadata)
+
+    var remaining = track.leadingFrames * UInt64(track.format.blockAlign)
+    while remaining > 0 {
+        let count = Int(min(remaining, UInt64(zerosCount)))
+        do {
+            try writer.append(UnsafeRawBufferPointer(start: zeros, count: count))
+        } catch {
+            throw SplitError.writeError(file: track.spec.url.lastPathComponent, reason: systemReason(error))
+        }
+        remaining -= UInt64(count)
+    }
+
+    return writer
 }
 
 private func openReader(_ url: URL) throws -> WAVReader {
@@ -107,17 +131,12 @@ public func splitSession(
     let meta = outputMetadata(for: specs, sourceBext: sourceBext,
                               sampleRate: Int(sampleRate), markers: markers)
 
-    // Create outputs (WAVWriter closes its handle on deinit, so writers made so far
-    // are cleaned up if a later one throws).
-    var tracks: [Track] = []
-    for (spec, chunks) in zip(specs, meta) {
-        let writer = try WAVWriter(
-            url: spec.url,
-            format: WAVFormat(channels: spec.kind.channelCount, sampleRate: Int(sampleRate),
-                              bitsPerSample: sourceBits, isFloat: isFloat),
-            metadata: chunks
-        )
-        tracks.append(Track(spec: spec, writer: writer))
+    // Files are opened lazily, see Track.writer.
+    var tracks = zip(specs, meta).map { spec, chunks in
+        Track(spec: spec,
+              format: WAVFormat(channels: spec.kind.channelCount, sampleRate: Int(sampleRate),
+                                bitsPerSample: sourceBits, isFloat: isFloat),
+              metadata: chunks)
     }
 
     // Block sized by byte budget, not by a fixed frame count: see Constants.Block.
@@ -126,8 +145,11 @@ public func splitSession(
     let rawIn       = UnsafeMutablePointer<UInt8>.allocate(capacity: readBytes)
     let monoOut     = UnsafeMutablePointer<UInt8>.allocate(capacity: blockFrames * bytesPerSample)
     let stereoOut   = UnsafeMutablePointer<UInt8>.allocate(capacity: blockFrames * bytesPerSample * 2)
+    let zerosCount  = blockFrames * bytesPerSample * 2
+    let zeros       = UnsafeMutablePointer<UInt8>.allocate(capacity: zerosCount)
+    zeros.initialize(repeating: 0, count: zerosCount)
     defer {
-        rawIn.deallocate(); monoOut.deallocate(); stereoOut.deallocate()
+        rawIn.deallocate(); monoOut.deallocate(); stereoOut.deallocate(); zeros.deallocate()
     }
 
     var totalFramesWritten: UInt64 = 0
@@ -163,8 +185,17 @@ public func splitSession(
                                 hasSignal: &tracks[ti].hasSignal)
                     out = stereoOut; byteCount = frames * bytesPerSample * 2
                 }
+                if tracks[ti].writer == nil {
+                    guard memcmp(out, zeros, byteCount) != 0 else {
+                        tracks[ti].leadingFrames += UInt64(frames)
+                        continue
+                    }
+
+                    tracks[ti].writer = try openTrack(tracks[ti], zeros: zeros, zerosCount: zerosCount)
+                }
+
                 do {
-                    try tracks[ti].writer.append(UnsafeRawBufferPointer(start: out, count: byteCount))
+                    try tracks[ti].writer?.append(UnsafeRawBufferPointer(start: out, count: byteCount))
                 } catch {
                     throw SplitError.writeError(file: tracks[ti].spec.url.lastPathComponent,
                                                 reason: systemReason(error))
@@ -181,7 +212,7 @@ public func splitSession(
 
     for track in tracks {
         do {
-            try track.writer.finalize()
+            try track.writer?.finalize()
         } catch {
             throw SplitError.writeError(file: track.spec.url.lastPathComponent,
                                         reason: systemReason(error))

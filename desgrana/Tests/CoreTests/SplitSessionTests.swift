@@ -39,6 +39,64 @@ final class SplitSessionTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: input), original)
     }
 
+    /// 2-channel float32 WAV, one sample array per channel (same length).
+    private func writeFloatWAV(to url: URL, left: [Float], right: [Float]) throws {
+        let format = WAVFormat(channels: 2, sampleRate: 48_000, bitsPerSample: 32, isFloat: true)
+        let writer = try WAVWriter(url: url, format: format)
+        let interleaved = zip(left, right).flatMap { [$0, $1] }
+        try writer.append(interleaved.withUnsafeBytes { Data($0) })
+        try writer.finalize()
+    }
+
+    private func samples(_ url: URL) throws -> Data {
+        let reader = try WAVReader(url: url)
+        defer { reader.close() }
+        return try reader.read(maxFrames: Int(reader.frameCount))
+    }
+
+    /// More than three read blocks of float32 stereo (see Constants.Block).
+    private let longFrames = 3 * Constants.Block.targetBytes / 8 + 100
+
+    // A track only created once it has data leaves no file behind while silent.
+    func testSilentTrackIsNeverCreated() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let input = dir.appendingPathComponent("00000001.wav")
+        try writeFloatWAV(to: input, left: Array(repeating: 0.5, count: longFrames),
+                          right: Array(repeating: 0, count: longFrames))
+        let outputDir = dir.appendingPathComponent("out")
+        let silent = outputDir.appendingPathComponent("ch02.wav")
+
+        var silentFileSeen = false
+        try splitSession(sessionDir: dir, outputDir: outputDir, useShortFilenames: true,
+                         takes: [input]) { _, _, _ in
+            silentFileSeen = silentFileSeen || FileManager.default.fileExists(atPath: silent.path)
+        }
+
+        XCTAssertFalse(silentFileSeen)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: silent.path))
+    }
+
+    // Leading silence written as zeros must still give the source bytes, -0.0 included.
+    func testLateSignalKeepsSourceBytes() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let start = 2 * Constants.Block.targetBytes / 8 + 10
+        var late = [Float](repeating: 0, count: longFrames)
+        late[start / 2] = -0.0
+        for i in start ..< longFrames { late[i] = 0.25 }
+        let input = dir.appendingPathComponent("00000001.wav")
+        try writeFloatWAV(to: input, left: Array(repeating: 0.5, count: longFrames), right: late)
+        let outputDir = dir.appendingPathComponent("out")
+
+        try splitSession(sessionDir: dir, outputDir: outputDir, useShortFilenames: true, takes: [input])
+
+        let expected = late.withUnsafeBytes { Data($0) }
+        XCTAssertEqual(try samples(outputDir.appendingPathComponent("ch02.wav")), expected)
+    }
+
     // Take 2 is demuxed with take 1's layout: a different sample format must stop the split.
     func testTakeWithOtherSampleRateIsRejected() throws {
         let dir = try tmpDir()
