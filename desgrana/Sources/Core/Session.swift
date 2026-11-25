@@ -67,7 +67,7 @@ public struct Session {
     /// WAV header when those files are absent.
     ///
     /// This is the orchestration previously duplicated between `SplitViewModel.loadSession`
-    /// and the bridge's `desgrana_probe`.
+    /// and the C bridge.
     public static func load(input: URL) -> Loaded {
         switch resolveSessionTakes(at: input) {
         case .ambiguous(let files):
