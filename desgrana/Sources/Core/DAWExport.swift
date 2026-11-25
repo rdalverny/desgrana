@@ -8,6 +8,12 @@ import Foundation
 /// character (`"`, `'`, then backtick) that the string does not contain. If it
 /// contains all three, fall back to backticks with inner backticks turned into
 /// apostrophes. Always quoted, so spaces and empty strings are safe.
+/// A file beside the session by bare name, so the folder can move; others by full path.
+private func sessionPath(_ file: URL, folder: URL) -> String {
+    let beside = file.deletingLastPathComponent().standardizedFileURL.path == folder.standardizedFileURL.path
+    return beside ? file.lastPathComponent : file.path
+}
+
 func rppQuote(_ s: String) -> String {
     for q in ["\"", "'", "`"] where !s.contains(q) {
         return q + s + q
@@ -74,7 +80,7 @@ public func generateRPP(
             "      LOOP 0",
             "      GUID \(guid())",
             "      <SOURCE WAVE",
-            "        FILE \(rppQuote(wav.url.path))",
+            "        FILE \(rppQuote(sessionPath(wav.url, folder: outputDir)))",
             "      >",
             "    >",
             "  >"
@@ -141,9 +147,9 @@ public func generateAudacityLOF(
     if let note = labelsNote {
         lines.append("# Markers in \"\(note)\" - import via File > Import > Labels")
     }
-    // Reference WAVs by absolute path; all aligned at offset 0 (parallel tracks).
+    // All at offset 0 (parallel tracks).
     for wav in wavs {
-        lines.append("file \"\(wav.url.path)\"")
+        lines.append("file \"\(sessionPath(wav.url, folder: outputDir))\"")
     }
 
     let content = lines.joined(separator: "\n") + "\n"

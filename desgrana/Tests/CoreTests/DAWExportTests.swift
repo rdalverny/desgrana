@@ -138,9 +138,27 @@ final class DAWExportTests: XCTestCase {
                                   markers: [], outputDir: dir)
         let content = try String(contentsOf: url)
 
-        // FILE token wrapped in single quotes, path preserved verbatim inside.
-        XCTAssertTrue(content.contains("FILE '\(wav.path)'"))
-        XCTAssertFalse(content.contains("FILE \"\(wav.path)\""))
+        // FILE token wrapped in single quotes, name preserved verbatim inside.
+        XCTAssertTrue(content.contains("FILE 'a\"b.wav'"))
+        XCTAssertFalse(content.contains("FILE \"a\"b.wav\""))
+    }
+
+    // A bare name keeps the project working when its folder moves; a file elsewhere
+    // keeps its full path.
+    func testRPPReferencesFilesBesideProjectByName() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let wavs: [(url: URL, channels: Int)] = [
+            (dir.appendingPathComponent("Kick.wav"), 1),
+            (URL(fileURLWithPath: "/elsewhere/Bass.wav"), 1)
+        ]
+        let url = try generateRPP(wavs: wavs, duration: 1, sampleRate: 48000,
+                                  markers: [], outputDir: dir)
+        let content = try String(contentsOf: url)
+
+        XCTAssertTrue(content.contains("FILE \"Kick.wav\""))
+        XCTAssertTrue(content.contains("FILE \"/elsewhere/Bass.wav\""))
     }
 
     func testRPPFilenameMatchesOutputDir() throws {
@@ -264,8 +282,22 @@ final class DAWExportTests: XCTestCase {
         let content = try String(contentsOf: url)
 
         XCTAssertEqual(url.pathExtension, "lof")
-        XCTAssertTrue(content.contains("file \"\(dir.appendingPathComponent("Kick.wav").path)\""))
-        XCTAssertTrue(content.contains("file \"\(dir.appendingPathComponent("OH.wav").path)\""))
+        XCTAssertTrue(content.contains("file \"Kick.wav\""))
+        XCTAssertTrue(content.contains("file \"OH.wav\""))
+    }
+
+    // Audacity resolves a bare name next to the LOF, so the folder can move; a file
+    // elsewhere keeps its full path.
+    func testLOFKeepsFullPathOutsideItsFolder() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let elsewhere = URL(fileURLWithPath: "/elsewhere/Bass.wav")
+        let url = try generateAudacityLOF(wavs: [(elsewhere, 1)], duration: 10, sampleRate: 48000,
+                                          markers: [], outputDir: dir)
+        let content = try String(contentsOf: url)
+
+        XCTAssertTrue(content.contains("file \"/elsewhere/Bass.wav\""))
     }
 
     func testLOFWritesLabelsFileForMarkers() throws {
