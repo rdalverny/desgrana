@@ -73,15 +73,7 @@ public func analyzeSession(_ request: AnalysisRequest, progress: AnalysisProgres
     for url in request.takes {
         let reader = try openTake(url)
         defer { reader.close() }
-        guard reader.format.channels == format.channels else {
-            throw SplitError.channelMismatch(expected: format.channels, got: reader.format.channels,
-                                             file: url.lastPathComponent)
-        }
-        let f = reader.format
-        guard f.sampleRate == format.sampleRate, f.bitsPerSample == format.bitsPerSample,
-              f.isFloat == format.isFloat else {
-            throw SplitError.formatMismatch(file: url.lastPathComponent)
-        }
+        try checkTakeFormat(reader.format, first: format, file: url.lastPathComponent)
         declaredFrames += Int(reader.frameCount)
         takeFormats.append(reader.format)
     }

@@ -68,6 +68,7 @@ public func splitSession(
 
     // Source format and provenance bext from the first take, in one open.
     let firstReader = try openReader(wavFiles[0])
+    let firstFormat  = firstReader.format
     let numChannels  = firstReader.format.channels
     let sampleRate   = Double(firstReader.format.sampleRate)
     let sourceBits   = firstReader.format.bitsPerSample
@@ -135,10 +136,7 @@ public func splitSession(
     for (takeIdx, wavURL) in wavFiles.enumerated() {
         let reader = try openReader(wavURL)
         defer { reader.close() }
-        guard reader.format.channels == numChannels else {
-            throw SplitError.channelMismatch(expected: numChannels, got: reader.format.channels,
-                                             file: wavURL.lastPathComponent)
-        }
+        try checkTakeFormat(reader.format, first: firstFormat, file: wavURL.lastPathComponent)
 
         print("  Take \(takeIdx + 1)/\(wavFiles.count): \(wavURL.lastPathComponent) ...", terminator: "")
         fflush(stdout)

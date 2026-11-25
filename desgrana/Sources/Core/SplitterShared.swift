@@ -63,6 +63,19 @@ private func disambiguated(_ specs: [OutputSpec]) -> [OutputSpec] {
     }
 }
 
+/// Throws when a take cannot be read with the first take's layout: the splitter and the
+/// analysis compute byte offsets once, from the first take.
+func checkTakeFormat(_ format: WAVFormat, first: WAVFormat, file: String) throws {
+    guard format.channels == first.channels else {
+        throw SplitError.channelMismatch(expected: first.channels, got: format.channels, file: file)
+    }
+
+    guard format.sampleRate == first.sampleRate, format.bitsPerSample == first.bitsPerSample,
+          format.isFloat == first.isFloat else {
+        throw SplitError.formatMismatch(file: file)
+    }
+}
+
 /// Windows device names, unusable as file names even with an extension.
 private let windowsReservedNames: Set<String> = Set(
     ["CON", "PRN", "AUX", "NUL"]

@@ -13,8 +13,8 @@ final class SplitSessionTests: XCTestCase {
     }
 
     /// 2-channel 16-bit PCM WAV with non-silent samples.
-    private func writeStereoWAV(to url: URL, frames: Int = 64) throws {
-        let format = WAVFormat(channels: 2, sampleRate: 48_000, bitsPerSample: 16, isFloat: false)
+    private func writeStereoWAV(to url: URL, frames: Int = 64, sampleRate: Int = 48_000) throws {
+        let format = WAVFormat(channels: 2, sampleRate: sampleRate, bitsPerSample: 16, isFloat: false)
         let writer = try WAVWriter(url: url, format: format)
         let samples: [Int16] = Array(repeating: [1000, -1000], count: frames).flatMap { $0 }
         try writer.append(samples.withUnsafeBytes { Data($0) })
@@ -37,6 +37,26 @@ final class SplitSessionTests: XCTestCase {
         ))
 
         XCTAssertEqual(try Data(contentsOf: input), original)
+    }
+
+    // Take 2 is demuxed with take 1's layout: a different sample format must stop the split.
+    func testTakeWithOtherSampleRateIsRejected() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let first = dir.appendingPathComponent("00000001.wav")
+        let second = dir.appendingPathComponent("00000002.wav")
+        try writeStereoWAV(to: first)
+        try writeStereoWAV(to: second, sampleRate: 44_100)
+
+        XCTAssertThrowsError(try splitSession(
+            sessionDir: dir, outputDir: dir.appendingPathComponent("out"), takes: [first, second]
+        )) { error in
+            guard case SplitError.formatMismatch(let file) = error else {
+                return XCTFail("\(error)")
+            }
+            XCTAssertEqual(file, "00000002.wav")
+        }
     }
 
     // A file size limit makes writes fail with EFBIG, as a full disk fails with ENOSPC:
