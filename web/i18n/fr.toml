@@ -13,12 +13,9 @@ title_main = "Desgrana"
 tagline    = "Convertir un WAV multipiste en plusieurs fichiers nommés par piste, prêts pour votre DAW."
 
 [download]
-macos_label = "Télécharger Desgrana pour macOS (13+)"
-macos_meta  = '''version {v}, {date} &nbsp;·&nbsp; <a href="#changelog">Nouveautés</a>'''
-linux_label = "pour Linux (Debian 12+, Ubuntu 24+, Fedora 41+)"
-linux_meta  = '''version {v}, {date}'''
-windows_label = "pour Windows (10+)"
-windows_meta = "version {v}, {date} &middot; installeur non signé, <a href='https://github.com/rdalverny/desgrana/issues/17'>vos retours ici</a>"
+title = "Télécharger Desgrana"
+meta  = '''version {v}, {date} &nbsp;·&nbsp; <a href="#changelog">Nouveautés</a>'''
+windows_note = "Installeur non signé, <a href='https://github.com/rdalverny/desgrana/issues/17'>vos retours ici</a>"
 
 [support]
 free = "Desgrana reste gratuit et Open Source."

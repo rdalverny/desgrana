@@ -6,6 +6,14 @@ author_url     = "https://romaindalverny.com/"
 version       = "1.13.0"
 download_date = "2026-10-12"
 
+macos_req   = "13+"
+linux_req   = "Debian 12+, Ubuntu 24+, Fedora 41+"
+windows_req = "10+"
+
+macos_ext   = ".dmg"
+linux_ext   = ".deb / .rpm"
+windows_ext = ".exe"
+
 dmg_url      = "https://github.com/rdalverny/desgrana/releases/download/v1.13.0/Desgrana-1.13.0.dmg"
 linux_url    = "https://github.com/rdalverny/desgrana/releases/latest"
 windows_url  = "https://github.com/rdalverny/desgrana/releases/download/v1.13.0/desgrana-1.13.0-setup.exe"

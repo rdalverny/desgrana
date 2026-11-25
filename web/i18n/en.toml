@@ -13,12 +13,9 @@ title_main = "Desgrana"
 tagline    = "Extract a multitrack WAV file into separate named, DAW-ready tracks."
 
 [download]
-macos_label = "Download Desgrana for macOS (13+)"
-macos_meta  = '''version {v}, {date} &nbsp;·&nbsp; <a href="#changelog">See what's new</a>'''
-linux_label = "for Linux (Debian 12+, Ubuntu 24+, Fedora 41+)"
-linux_meta  = '''version {v}, {date}'''
-windows_label = "for Windows (10+)"
-windows_meta ="version {v}, {date} &middot; unsigned installer, please <a href='https://github.com/rdalverny/desgrana/issues/17'>report any feedback here</a>"
+title = "Download Desgrana"
+meta  = '''version {v}, {date} &nbsp;·&nbsp; <a href="#changelog">See what's new</a>'''
+windows_note = "Unsigned installer, please <a href='https://github.com/rdalverny/desgrana/issues/17'>report any feedback here</a>"
 
 [support]
 free = "Desgrana stays free and open source."
