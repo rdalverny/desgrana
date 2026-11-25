@@ -111,6 +111,8 @@ struct DAWButtonsView: View {
     let sampleRate: Double
     let markers: [(time: Double, name: String)]
     let colors: [String: TrackColor]
+    /// The workflow ends once a DAW has the session.
+    let onLaunched: () -> Void
 
     @State private var daws: [DAWInfo] = []
     @State private var ardourToConfirm: DAWInfo?
@@ -204,7 +206,7 @@ struct DAWButtonsView: View {
         exporting = true
         openInDAW(daw, dir: dir, duration: duration, sampleRate: sampleRate,
                   markers: markers, colors: colors,
-                  onLaunched: { exporting = false },
+                  onLaunched: onLaunched,
                   onError: { reason in
                       exporting = false
                       exportError = reason

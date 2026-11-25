@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Romain d'Alverny
 // SPDX-License-Identifier: MIT
+import AppKit
 import Combine
 import SwiftUI
 import DesgranaCore
@@ -55,6 +56,8 @@ class SplitViewModel: ObservableObject {
     @Published var correlationGroups: [GroupSetting] = GroupSetting.defaults
     @Published private(set) var analysis: AnalysisState = .idle
     private var analysisTask: Task<Diagnostics?, Never>?
+    /// The extraction task, which goes on with the analysis and the report after `.done`.
+    private var finishing: Task<Void, Never>?
     /// Identifies the current run, so ticks from a cancelled one are ignored.
     private var analysisRun = UUID()
     private var cancellables = Set<AnyCancellable>()
@@ -221,7 +224,7 @@ class SplitViewModel: ObservableObject {
             alongside = startAnalysis(job, run: run)
         }
 
-        Task.detached { [weak self] in
+        finishing = Task.detached { [weak self] in
             do {
                 let result = try splitSession(
                     sessionDir: sessionDir,
@@ -308,6 +311,16 @@ class SplitViewModel: ObservableObject {
                     self?.state = .error(msg)
                 }
             }
+        }
+    }
+
+    /// Quits once the extraction's remaining work (analysis, report) is written: the
+    /// user has moved on to the folder or a DAW.
+    func quitWhenFinished() {
+        let pending = finishing
+        Task {
+            await pending?.value
+            NSApplication.shared.terminate(nil)
         }
     }
 

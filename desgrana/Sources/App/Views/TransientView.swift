@@ -56,7 +56,10 @@ struct TransientView: View {
                         Button("New session") { vm.reset() }
                             .buttonStyle(.bordered)
                             .controlSize(.large)
-                        Button("Reveal in Finder") { NSWorkspace.shared.open(dir) }
+                        Button("Reveal in Finder") {
+                            NSWorkspace.shared.open(dir)
+                            vm.quitWhenFinished()
+                        }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.large)
                             .keyboardShortcut(.defaultAction)
@@ -66,7 +69,8 @@ struct TransientView: View {
                                   duration: duration,
                                   sampleRate: Double(vm.sessionInfo?.sampleRate ?? 48_000),
                                   markers: vm.lastMarkers,
-                                  colors: vm.lastOutputColors)
+                                  colors: vm.lastOutputColors,
+                                  onLaunched: vm.quitWhenFinished)
                         .padding(.top, 4)
                     AnalysisStatusView()
                         .padding(.top, 4)

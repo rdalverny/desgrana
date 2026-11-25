@@ -169,8 +169,8 @@ bool prepareArdour(desgrana_session *session, QWidget *parent) {
     return true;
 }
 
-// Generate the session file for the last extraction, then launch the DAW on it.
-// The export runs off the UI thread (Ardour copies files).
+// Generate the session file for the last extraction, launch the DAW on it, then quit:
+// the workflow ends there. The export runs off the UI thread (Ardour copies files).
 void launchDaw(int kind, const QString &exe, std::shared_ptr<desgrana_session> session,
                QWidget *parent) {
     if (kind == DESGRANA_DAW_ARDOUR && !prepareArdour(session.get(), parent)) return;
@@ -199,7 +199,10 @@ void launchDaw(int kind, const QString &exe, std::shared_ptr<desgrana_session> s
 
         if (!QProcess::startDetached(exe, QStringList{QString::fromUtf8(result->path)})) {
             QMessageBox::warning(parent, "Open in DAW", QString("Could not launch:\n%1").arg(exe));
+            return;
         }
+
+        QApplication::quit();
     });
     thread->start();
 }
@@ -564,7 +567,8 @@ void DesgranaWindow::buildDonePage() {
 
     m_openDirBtn = new QPushButton("Reveal Folder");
     connect(m_openDirBtn, &QPushButton::clicked, this, [this]() {
-        QDesktopServices::openUrl(QUrl::fromLocalFile(m_lastOutputPath));
+        // End of the workflow: the file manager takes over.
+        if (QDesktopServices::openUrl(QUrl::fromLocalFile(m_lastOutputPath))) QApplication::quit();
     });
 
     auto *newSessionBtn = new QPushButton("New session");
