@@ -127,6 +127,12 @@ def run_cli_output_tests(binary: str, fixtures_dir: str) -> int:
               [tmp, "--info"], 0,
               stdout_has=["No SE_LOG.bin found", "00000001.wav"])
 
+        # --dry-run without SE_LOG.BIN: channel count comes from the WAV header
+        check("--dry-run (no SE_LOG.BIN)",
+              [tmp, "--dry-run", "--prefix", "test_"], 0,
+              stdout_has=["test_ch01.wav", "test_ch02.wav"],
+              stdout_missing=["channel count unknown"])
+
     return failures
 
 
@@ -186,6 +192,13 @@ def run_cli_json_tests(binary: str, fixtures_dir: str, var_dir: str) -> int:
         expect("channel names sourced from snap", names.get(1) == "snap" and names.get(3) == "snap")
         expect("format read in dry-run", d["input"]["format"]["channels"] == 4)
         expect("markers listed", d["markers"]["count"] == 3)
+
+        # Text dry-run must list the same files as the JSON plan (--short-names included).
+        text = subprocess.run([binary, snap_session, "--dry-run", "--short-names", "--prefix", "test_"],
+                              capture_output=True, text=True).stdout
+        listed = sorted(line.strip() for line in text.splitlines() if line.strip().endswith(".wav"))
+        planned = sorted(f["file"] for f in d["plannedOutputs"])
+        expect("text dry-run matches plannedOutputs", listed == planned, f"{listed} != {planned}")
 
     # 2. Real extraction report: outputs, kept counts, sidecars.
     out = os.path.join(var_dir, "json_snap_out")

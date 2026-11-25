@@ -262,8 +262,7 @@ struct DesgranaCLI {
                 emitReport(result: nil, plannedSpecs: specs,
                            format: wavFiles.first.flatMap(probeSourceFormat))
             } else {
-                printDryRun(sessionInfo: sessionInfo, outputDir: outputDir, prefix: pfx,
-                            pairs: activePairs, channelNames: channelNames)
+                printDryRun(outputDir: outputDir, specs: specs)
             }
             return
         }
@@ -431,31 +430,14 @@ struct DesgranaCLI {
         }
     }
 
-    static func printDryRun(
-        sessionInfo: SessionInfo?,
-        outputDir: URL,
-        prefix: String,
-        pairs: [StereoPair],
-        channelNames: [Int: String]
-    ) {
-        print("Dry run — no files will be written.")
+    static func printDryRun(outputDir: URL, specs: [OutputSpec]) {
+        print("Dry run - no files will be written.")
         print("Output directory: \(outputDir.path)")
         print()
-        let numCh = sessionInfo?.numChannels ?? 0
-        guard numCh > 0 else { print("(channel count unknown — no SE_LOG.bin)"); return }
-        let (active, paired) = validateStereoPairs(pairs, channelCount: numCh)
         print("Files that would be created:")
-        var files: [(ch: Int, name: String)] = []
-        for pair in active {
-            let suffix = channelNameSuffix(for: [pair.left, pair.right], names: channelNames)
-            files.append((pair.left, String(format: "%@ch%02d-%02d\(suffix).wav", prefix, pair.left, pair.right)))
-        }
-        for ch in 1...numCh where !paired.contains(ch) {
-            let suffix = channelNameSuffix(for: [ch], names: channelNames)
-            files.append((ch, String(format: "%@ch%02d\(suffix).wav", prefix, ch)))
-        }
-        for (_, name) in files.sorted(by: { $0.ch < $1.ch }) {
-            print("  \(name)")
+        let byChannel = specs.sorted { $0.kind.sourceChannels[0] < $1.kind.sourceChannels[0] }
+        for spec in byChannel {
+            print("  \(spec.url.lastPathComponent)")
         }
     }
 
