@@ -117,6 +117,23 @@ final class SplitSessionTests: XCTestCase {
         }
     }
 
+    // A split that fails after take 1 leaves no half-written WAV behind.
+    func testFailedSplitRemovesItsFiles() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let first = dir.appendingPathComponent("00000001.wav")
+        let second = dir.appendingPathComponent("00000002.wav")
+        try writeStereoWAV(to: first)
+        try writeStereoWAV(to: second, sampleRate: 44_100)
+        let outputDir = dir.appendingPathComponent("out")
+
+        XCTAssertThrowsError(try splitSession(sessionDir: dir, outputDir: outputDir, takes: [first, second]))
+
+        let left = try FileManager.default.contentsOfDirectory(atPath: outputDir.path)
+        XCTAssertEqual(left.filter { $0.hasSuffix(".wav") }, [])
+    }
+
     // A file size limit makes writes fail with EFBIG, as a full disk fails with ENOSPC:
     // the error must name the file and keep the system's reason.
     func testWriteFailureKeepsSystemReason() throws {

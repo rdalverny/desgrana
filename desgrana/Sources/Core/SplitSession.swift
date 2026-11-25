@@ -72,6 +72,7 @@ private func systemReason(_ error: Error) -> String {
 
 // swiftlint:disable function_body_length cyclomatic_complexity
 /// Splits a multichannel WAV session into mono (and optionally stereo) WAV files.
+/// A failed split removes the files it wrote.
 @discardableResult
 public func splitSession(
     sessionDir: URL,
@@ -137,6 +138,18 @@ public func splitSession(
               format: WAVFormat(channels: spec.kind.channelCount, sampleRate: Int(sampleRate),
                                 bitsPerSample: sourceBits, isFloat: isFloat),
               metadata: chunks)
+    }
+
+    // On failure, remove the files this split opened: closed first, Windows cannot
+    // delete an open file.
+    var finished = false
+    defer {
+        if !finished {
+            for i in tracks.indices where tracks[i].writer != nil {
+                tracks[i].writer = nil
+                try? FileManager.default.removeItem(at: tracks[i].spec.url)
+            }
+        }
     }
 
     // Block sized by byte budget, not by a fixed frame count: see Constants.Block.
@@ -218,6 +231,8 @@ public func splitSession(
                                         reason: systemReason(error))
         }
     }
+
+    finished = true
 
     let elapsed = (clock.now - start).components
     let elapsedSec = Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
