@@ -23,6 +23,8 @@ struct TransientView: View {
                         Text("Extracting \(vm.sessionName)…")
                             .foregroundStyle(.secondary)
                     }
+                    AnalysisStatusView()
+                        .padding(.top, 8)
                 }
 
             case .done(let channels, let duration, let extractedMono, let extractedStereo, let silentMono, let silentStereo, let dir):
@@ -66,6 +68,8 @@ struct TransientView: View {
                                   markers: vm.lastMarkers,
                                   colors: vm.lastOutputColors)
                         .padding(.top, 4)
+                    AnalysisStatusView()
+                        .padding(.top, 4)
                     Spacer(minLength: 8)
                 }
 
@@ -86,6 +90,54 @@ struct TransientView: View {
             default:
                 EmptyView()
             }
+        }
+    }
+}
+
+/// Progress, then outcome, of the recording analysis. Empty when it is off.
+private struct AnalysisStatusView: View {
+    @EnvironmentObject private var vm: SplitViewModel
+
+    var body: some View {
+        switch vm.analysis {
+        case .idle:
+            EmptyView()
+
+        case .queued:
+            Text("Analysis starts after extraction")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+        case .running(let fraction):
+            VStack(spacing: 6) {
+                ProgressView(value: fraction)
+                    .progressViewStyle(.linear)
+                    .frame(width: 280)
+                Text("Analyzing recording - \(Int(fraction * 100)) %")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+
+        case .done(let warnings, let report):
+            Button {
+                NSWorkspace.shared.open(report)
+            } label: {
+                if warnings == 0 {
+                    Label("Diagnostics: all OK", systemImage: "checkmark.seal")
+                } else {
+                    Label("Diagnostics: \(warnings) warning\(warnings == 1 ? "" : "s")",
+                          systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
+            }
+            .help("Open the diagnostics report")
+
+        case .failed(let message):
+            Text("Analysis failed: \(message)")
+                .font(.caption)
+                .foregroundStyle(.red)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
         }
     }
 }

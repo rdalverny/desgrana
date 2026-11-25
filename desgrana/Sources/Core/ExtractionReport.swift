@@ -13,7 +13,7 @@ import Foundation
 // can detect the shape they are reading.
 
 public struct ExtractionReport: Codable {
-    public var schema: Int = 1
+    public var schema: Int = 2
     public var tool: Tool
     public var generatedAt: String        // ISO-8601
     public var dryRun: Bool
@@ -24,6 +24,7 @@ public struct ExtractionReport: Codable {
     public var ignored: Ignored?          // nil in dry-run
     public var markers: Markers
     public var performance: Performance?   // nil in dry-run
+    public var diagnostics: Diagnostics?   // only when the recording was analyzed
 
     public struct Tool: Codable {
         public var name: String

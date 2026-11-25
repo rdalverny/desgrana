@@ -40,6 +40,7 @@ class SplitViewModel: ObservableObject {
     /// concerns: the state machine, preference persistence, and the split task.
     @Published var session = Session()
     @Published var state: SplitState = .idle
+    /// Parent folder chosen by the user; extraction goes into `<parent>/<folder name>`.
     @Published var customOutputDir: URL?
     /// Folder name typed by the user; nil follows the session name. Reset per session.
     @Published var customFolderName: String?
@@ -50,11 +51,39 @@ class SplitViewModel: ObservableObject {
     @Published private(set) var lastMarkers: [(time: Double, name: String)] = []
     /// Output file name to snap color, for the DAW sessions.
     @Published private(set) var lastOutputColors: [String: TrackColor] = [:]
+    @Published var analysisTiming: AnalysisTiming = .off
+    @Published var correlationGroups: [GroupSetting] = GroupSetting.defaults
+    @Published private(set) var analysis: AnalysisState = .idle
+    private var analysisTask: Task<Diagnostics?, Never>?
+    /// Identifies the current run, so ticks from a cancelled one are ignored.
+    private var analysisRun = UUID()
     private var cancellables = Set<AnyCancellable>()
+
+    private enum Key {
+        static let analysisTiming = "analysisTiming"
+        static let correlationGroups = "correlationGroups"
+    }
+
+    /// Minimum progress step forwarded to the UI, to limit main-actor hops.
+    private static let analysisProgressStep = 0.005
 
     init() {
         shortFilenames = UserDefaults.standard.object(forKey: "shortFilenames") as? Bool ?? true
         writeReport = UserDefaults.standard.object(forKey: "writeReport") as? Bool ?? false
+        if let raw = UserDefaults.standard.string(forKey: Key.analysisTiming),
+           let timing = AnalysisTiming(rawValue: raw) {
+            analysisTiming = timing
+        }
+        if let data = UserDefaults.standard.data(forKey: Key.correlationGroups),
+           let groups = try? JSONDecoder().decode([GroupSetting].self, from: data) {
+            correlationGroups = groups
+        }
+        $analysisTiming
+            .sink { UserDefaults.standard.set($0.rawValue, forKey: Key.analysisTiming) }
+            .store(in: &cancellables)
+        $correlationGroups
+            .sink { UserDefaults.standard.set(try? JSONEncoder().encode($0), forKey: Key.correlationGroups) }
+            .store(in: &cancellables)
         if let path = UserDefaults.standard.string(forKey: "outputDirPath") {
             let url = URL(fileURLWithPath: path)
             if FileManager.default.fileExists(atPath: url.path) { customOutputDir = url }
@@ -112,6 +141,7 @@ class SplitViewModel: ObservableObject {
     // MARK: - Loading
 
     func loadSession(url: URL) {
+        cancelAnalysis()
         customFolderName = nil
         switch Session.load(input: url) {
         case .ambiguous:
@@ -176,6 +206,21 @@ class SplitViewModel: ObservableObject {
         let fallbackCh = session.inferredChannels
         let capturedSession = session
         let shouldWriteReport = writeReport
+
+        let timing = analysisTiming
+        let job = analysisJob(sessionDir: sessionDir, outputDir: outputDir, prefix: pfx)
+        cancelAnalysis()
+        let run = analysisRun
+        var alongside: Task<Diagnostics?, Never>?
+        switch timing {
+        case .off:
+            break
+        case .afterExtraction:
+            analysis = .queued
+        case .alongside:
+            alongside = startAnalysis(job, run: run)
+        }
+
         Task.detached { [weak self] in
             do {
                 let result = try splitSession(
@@ -205,16 +250,16 @@ class SplitViewModel: ObservableObject {
                     exportMIDIMarkers(info, to: outputDir, prefix: pfx)
                 }
 
-                // Optional machine-readable report (off by default), written alongside the WAVs.
+                // Optional machine-readable report (off by default), written alongside the WAVs
+                // once, after the analysis when there is one.
+                let reportURL = outputDir.appendingPathComponent("\(pfx)report.json")
+                var report: ExtractionReport?
                 if shouldWriteReport {
-                    let report = buildExtractionReport(
+                    report = buildExtractionReport(
                         session: capturedSession, sessionDir: sessionDir,
                         outputDir: outputDir, prefix: pfx, shortNames: shortNames,
                         isSingleFile: false, pairs: pairs, channelNames: names,
                         result: result, format: result.sourceFormat)
-                    try? report.jsonString().write(
-                        to: outputDir.appendingPathComponent("\(pfx)report.json"),
-                        atomically: true, encoding: .utf8)
                 }
 
                 let totalCh = info?.numChannels ?? fallbackCh ?? 0
@@ -246,9 +291,20 @@ class SplitViewModel: ObservableObject {
                         outputDir: outputDir
                     )
                 }
+
+                var analysisTask = alongside
+                if timing == .afterExtraction {
+                    analysisTask = await self?.startAnalysis(job, run: run) ?? nil
+                }
+                guard var report else { return }
+                if let analysisTask {
+                    report.diagnostics = await analysisTask.value
+                }
+                try? report.jsonString().write(to: reportURL, atomically: true, encoding: .utf8)
             } catch {
                 let msg = "\(error)"
                 await MainActor.run { [weak self] in
+                    self?.cancelAnalysis()
                     self?.state = .error(msg)
                 }
             }
@@ -256,10 +312,76 @@ class SplitViewModel: ObservableObject {
     }
 
     func reset() {
+        cancelAnalysis()
         customFolderName = nil
         session = Session()
         state = .idle
         lastMarkers = []
         lastOutputColors = [:]
+    }
+
+    // MARK: - Analysis
+
+    private func analysisJob(sessionDir: URL, outputDir: URL, prefix: String) -> AnalysisJob {
+        let names = session.effectiveChannelNames
+        let request = AnalysisRequest(
+            takes: session.takes,
+            stereoPairs: session.effectivePairs,
+            channelNames: names,
+            groups: ResolvedGroup.resolve(correlationGroups.map(\.group), names: names),
+            expectedTakeFrames: session.sessionInfo?.takeFrames,
+            markers: (session.sessionInfo?.markerSamples ?? []).map(Int.init))
+        let title = sessionName.isEmpty ? sessionDir.lastPathComponent : sessionName
+        return AnalysisJob(request: request, outputDir: outputDir, prefix: prefix, title: title)
+    }
+
+    /// Runs the analysis off the main actor and writes the HTML report. Returns nil
+    /// when the run failed or was cancelled.
+    private func startAnalysis(_ job: AnalysisJob, run: UUID) -> Task<Diagnostics?, Never>? {
+        guard run == analysisRun else { return nil }
+
+        analysis = .running(fraction: 0)
+        let step = Self.analysisProgressStep
+        let task = Task.detached { [weak self] () -> Diagnostics? in
+            do {
+                var sent = 0.0
+                let diagnostics = try analyzeSession(job.request) { fraction in
+                    guard fraction - sent >= step else { return }
+                    sent = fraction
+                    Task { @MainActor in self?.applyAnalysis(.running(fraction: fraction), run: run) }
+                }
+
+                try FileManager.default.createDirectory(at: job.outputDir, withIntermediateDirectories: true)
+                try renderDiagnosticsHTML(diagnostics, title: job.title)
+                    .write(to: job.reportURL, atomically: true, encoding: .utf8)
+                await MainActor.run { [weak self] in
+                    self?.applyAnalysis(.done(warnings: diagnostics.warningCount, report: job.reportURL), run: run)
+                }
+                return diagnostics
+            } catch is CancellationError {
+                return nil
+            } catch {
+                let msg = "\(error)"
+                await MainActor.run { [weak self] in self?.applyAnalysis(.failed(msg), run: run) }
+                return nil
+            }
+        }
+        analysisTask = task
+        return task
+    }
+
+    /// Ignores ticks from a cancelled run, and late progress after the end.
+    private func applyAnalysis(_ next: AnalysisState, run: UUID) {
+        guard run == analysisRun else { return }
+        if case .running = next, case .done = analysis { return }
+        if case .running = next, case .failed = analysis { return }
+        analysis = next
+    }
+
+    private func cancelAnalysis() {
+        analysisTask?.cancel()
+        analysisTask = nil
+        analysisRun = UUID()
+        analysis = .idle
     }
 }

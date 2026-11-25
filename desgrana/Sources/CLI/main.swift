@@ -21,6 +21,9 @@ struct CLIArgs {
     var shortNames: Bool
     var dryRun: Bool
     var json: Bool
+    var analyze: Bool
+    /// One channel list per --correlate; empty: groups from the default name patterns.
+    var correlate: [[Int]]
 
     // swiftlint:disable:next cyclomatic_complexity
     static func parse(_ args: [String]) -> CLIArgs {
@@ -33,6 +36,8 @@ struct CLIArgs {
         var shortNames = false
         var dryRun = false
         var json = false
+        var analyze = false
+        var correlate: [[Int]] = []
         var i = 0
         while i < args.count {
             switch args[i] {
@@ -62,6 +67,25 @@ struct CLIArgs {
                 dryRun = true
             case "--json":
                 json = true
+            case "--analyze":
+                analyze = true
+            case "--correlate":
+                i += 1
+                guard i < args.count else { DesgranaCLI.fatal("--correlate requires a value") }
+                var channels: [Int] = []
+                for token in args[i].split(separator: ",") {
+                    guard let ch = Int(token), ch > 0 else {
+                        DesgranaCLI.fatal("--correlate: invalid channel '\(token)', e.g. 1,2,3")
+                    }
+                    guard !channels.contains(ch) else {
+                        DesgranaCLI.fatal("--correlate: channel \(ch) listed twice")
+                    }
+                    channels.append(ch)
+                }
+                guard channels.count >= 2 else {
+                    DesgranaCLI.fatal("--correlate: expected at least two channels, e.g. 1,2,3")
+                }
+                correlate.append(channels)
             case "--snap":
                 i += 1
                 guard i < args.count else { DesgranaCLI.fatal("--snap requires a path") }
@@ -77,6 +101,9 @@ struct CLIArgs {
         guard let path = sessionPath else {
             DesgranaCLI.fatal("No session directory specified")
         }
+        if !correlate.isEmpty {
+            analyze = true
+        }
         return CLIArgs(
             sessionPath: path,
             outputPath: outputPath,
@@ -86,7 +113,9 @@ struct CLIArgs {
             snapURL: snapURL,
             shortNames: shortNames,
             dryRun: dryRun,
-            json: json
+            json: json,
+            analyze: analyze,
+            correlate: correlate
         )
     }
 }
@@ -176,13 +205,15 @@ struct DesgranaCLI {
         }
 
         // Emits a report as pure JSON on stdout (human/progress noise silenced by callers).
-        func emitReport(result: SplitResult?, plannedSpecs: [OutputSpec]?, format: SourceFormat?) {
-            let report = buildExtractionReport(
+        func emitReport(result: SplitResult?, plannedSpecs: [OutputSpec]?, format: SourceFormat?,
+                        diagnostics: Diagnostics? = nil) {
+            var report = buildExtractionReport(
                 session: session, sessionDir: sessionDir,
                 outputDir: resolvedOutputDir(), prefix: resolvedPrefix(),
                 shortNames: cliArgs.shortNames, isSingleFile: isFileInput,
                 pairs: activePairs, channelNames: channelNames, result: result,
                 plannedSpecs: plannedSpecs, format: format)
+            report.diagnostics = diagnostics
             print(report.jsonString())
         }
 
@@ -260,9 +291,7 @@ struct DesgranaCLI {
                 return r
             }
 
-            if cliArgs.json {
-                emitReport(result: result, plannedSpecs: nil, format: result.sourceFormat)
-            } else {
+            if !cliArgs.json {
                 printSplitSummary(
                     keptMono: result.keptMono, keptStereo: result.keptStereo,
                     silentCount: result.silentSkipped,
@@ -270,11 +299,54 @@ struct DesgranaCLI {
                     outputDir: outputDir
                 )
             }
+
+            var diagnostics: Diagnostics?
+            if cliArgs.analyze {
+                let groups = cliArgs.correlate.isEmpty
+                    ? ResolvedGroup.resolve(CorrelationGroup.defaults, names: channelNames)
+                    : cliArgs.correlate.enumerated().map { ResolvedGroup(name: "Group \($0 + 1)", channels: $1) }
+                let request = AnalysisRequest(
+                    takes: wavFiles, stereoPairs: activePairs, channelNames: channelNames,
+                    groups: groups, expectedTakeFrames: sessionInfo?.takeFrames,
+                    markers: (sessionInfo?.markerSamples ?? []).map(Int.init))
+                let title = sessionInfo?.sessionName.isEmpty == false ? sessionInfo!.sessionName : baseName
+                diagnostics = try analyze(request, title: title,
+                                          to: outputDir.appendingPathComponent("\(pfx)diagnostics.html"),
+                                          quiet: cliArgs.json)
+            }
+
+            if cliArgs.json {
+                emitReport(result: result, plannedSpecs: nil, format: result.sourceFormat, diagnostics: diagnostics)
+            }
         } catch let err as SplitError {
             fatal(err.description, exitCode: err.exitCode)
         } catch {
             fatal("\(error)")
         }
+    }
+
+    /// Analyzes the recording, writes the HTML report and prints a summary unless `quiet`.
+    static func analyze(_ request: AnalysisRequest, title: String, to url: URL, quiet: Bool) throws -> Diagnostics {
+        var shown = -1
+        let diagnostics = try analyzeSession(request) { fraction in
+            let pct = Int(fraction * 100)
+            guard !quiet, pct != shown else { return }
+            shown = pct
+            print("\rAnalyzing recording: \(pct) %", terminator: "")
+            fflush(stdout)
+        }
+        try renderDiagnosticsHTML(diagnostics, title: title).write(to: url, atomically: true, encoding: .utf8)
+        guard !quiet else { return diagnostics }
+
+        print()
+        let warnings = diagnostics.findings.filter { $0.severity == .warning }
+        print(warnings.isEmpty ? "Diagnostics: all OK" : "Diagnostics: \(warnings.count) warning(s)")
+        for finding in warnings {
+            print("  \(finding.message)")
+            print("    \(finding.advice)")
+        }
+        print("Report: \(url.path)")
+        return diagnostics
     }
 
     /// Runs `body` with stdout redirected to /dev/null when `silenced` is true, restoring it
@@ -402,6 +474,9 @@ struct DesgranaCLI {
             --short-names           Use channel name only for filenames (e.g. KICK.wav, not prefix_ch01_KICK.wav)
             --dry-run               Show what would be extracted without writing any files
             --json                  Print a machine-readable JSON report on stdout (pairs with --dry-run / --info)
+            --analyze               After extraction, analyze the recording and write <prefix>diagnostics.html
+            --correlate <chs>       Channels compared for delay and polarity, e.g. 1,2,3,4 (repeatable;
+                                    default: groups from channel names, drums and vocals; implies --analyze)
             --info,   -i            Show session info only, without extracting
             --help,   -h            Show this help
 

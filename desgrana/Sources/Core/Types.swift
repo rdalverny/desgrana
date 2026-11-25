@@ -100,6 +100,7 @@ public enum SplitError: Error, CustomStringConvertible {
     case readError(Int32)                  // AudioToolbox OSStatus (macOS only)
     case writeError(Int32)                 // AudioToolbox OSStatus (macOS only)
     case channelMismatch(expected: Int, got: Int, file: String)
+    case formatMismatch(file: String)
     case outputOverwritesInput(String)     // file path
     public var description: String {
         switch self {
@@ -119,6 +120,8 @@ public enum SplitError: Error, CustomStringConvertible {
             return "Write error (OSStatus \(s))"
         case .channelMismatch(let exp, let got, let f):
             return "\(f): expected \(exp) channels, got \(got)"
+        case .formatMismatch(let f):
+            return "\(f): sample format differs from the first take"
         case .outputOverwritesInput(let f):
             return "Output '\(f)' would overwrite an input file"
         }
@@ -129,7 +132,7 @@ public enum SplitError: Error, CustomStringConvertible {
         case .noWavFiles, .cannotOpenInput, .cannotCreateOutput,
              .readError, .writeError, .outputOverwritesInput:       return 2
         case .cannotGetFormat, .cannotSetClientFormat,
-             .channelMismatch:                                      return 3
+             .channelMismatch, .formatMismatch:                     return 3
         }
     }
 }

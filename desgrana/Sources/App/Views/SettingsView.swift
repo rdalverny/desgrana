@@ -25,6 +25,10 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            analysisSection
+            if vm.analysisTiming != .off {
+                groupsSection
+            }
             Section {
                 LabeledContent("Save sessions to") {
                     Text(vm.customOutputDir?.path ?? "~/Desktop")
@@ -64,6 +68,8 @@ struct SettingsView: View {
                     Button("Reset to defaults") {
                         vm.shortFilenames = true
                         vm.writeReport = false
+                        vm.analysisTiming = .off
+                        vm.correlationGroups = GroupSetting.defaults
                         vm.customOutputDir = nil
                         updateEnabled = true
                         updateIntervalDays = 30
@@ -73,5 +79,66 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 460)
+    }
+
+    private var analysisSection: some View {
+        Section {
+            Picker("Analyze recording", selection: $vm.analysisTiming) {
+                ForEach(AnalysisTiming.allCases) { timing in
+                    Text(timing.label).tag(timing)
+                }
+            }
+            Text(analysisCaption)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var analysisCaption: String {
+        switch vm.analysisTiming {
+        case .off:
+            return "No diagnostics."
+        case .afterExtraction:
+            return "Reads the takes again once the extraction is done, and saves diagnostics.html "
+                + "(clipping, levels, dropouts, hum, stereo and group correlation)."
+        case .alongside:
+            return "Reads the takes during the extraction: faster on SSD, slower on SD cards or USB "
+                + "drives. Saves diagnostics.html."
+        }
+    }
+
+    private var groupsSection: some View {
+        Section {
+            ForEach($vm.correlationGroups) { $group in
+                HStack(alignment: .firstTextBaseline) {
+                    TextField("Group", text: $group.name)
+                        .frame(width: 90)
+                    TextField("Name patterns", text: $group.patterns)
+                    Button {
+                        vm.correlationGroups.removeAll { $0.id == group.id }
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.borderless)
+                }
+                .labelsHidden()
+            }
+            HStack {
+                Button("Add group") {
+                    vm.correlationGroups.append(GroupSetting(name: "", patterns: ""))
+                }
+                Spacer()
+                Button("Restore default groups") {
+                    vm.correlationGroups = GroupSetting.defaults
+                }
+            }
+        } header: {
+            Text("Correlation groups")
+        } footer: {
+            Text("Channels whose name starts a word with a pattern are compared pairwise "
+                + "for delay and polarity: \"sn\" matches \"SN TOP\" and \"Snare Bot\".")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }

@@ -51,6 +51,8 @@ def run_cli_error_tests(binary: str) -> int:
         check("--output missing value -> exit 1",[tmp, "--output"],                1, "requires a path")
         check("--prefix missing value -> exit 1",[tmp, "--prefix"],                1, "requires a value")
         check("--snap missing value -> exit 1",  [tmp, "--snap"],                  1, "requires a path")
+        check("bad --correlate channel -> exit 1", [tmp, "--correlate", "1,abc"], 1, "invalid channel")
+        check("duplicate --correlate -> exit 1", [tmp, "--correlate", "1,2,1"],   1, "listed twice")
 
     check("missing path -> exit 1",
           ["/nonexistent_desgrana_xyz_12345"], 1, "Not found")
@@ -172,7 +174,7 @@ def run_cli_json_tests(binary: str, fixtures_dir: str, var_dir: str) -> int:
     d = parse_json("--dry-run --json (snap)",
                    [snap_session, "--dry-run", "--json", "--short-names", "--prefix", "test_"])
     if d is not None:
-        expect("schema == 1 and dryRun", d.get("schema") == 1 and d.get("dryRun") is True)
+        expect("schema == 2 and dryRun", d.get("schema") == 2 and d.get("dryRun") is True)
         expect("has plannedOutputs, no outputs",
                "plannedOutputs" in d and d.get("outputs") is None)
         expect("no performance in dry-run", d.get("performance") is None)
