@@ -9,9 +9,11 @@ import array as ar
 import json
 import os
 import shutil
+import signal
 import struct
 import subprocess
 import tempfile
+import time
 
 from .test_model import FREQS, SAMPLE_RATE, SignalSpec, TestCase
 from .wav import _pack_chunk, make_channel_samples, write_wav_synthetic
@@ -364,3 +366,49 @@ def run_ixml_test(binary: str, var_dir: str) -> int:
     print(f"  FAIL  iXML names not applied (rc={r.returncode}, files={sorted(produced)})")
     print(f"         stderr: {r.stderr.strip()!r}")
     return 1
+
+
+# ── Ctrl-C during a split ─────────────────────────────────────────────────────
+
+INTERRUPTED_EXIT = 128 + signal.SIGINT      # shell convention for a SIGINT exit
+INTERRUPT_DATA_BYTES = 1536 << 20           # long enough to still run when interrupted
+INTERRUPT_SIGNAL_BYTES = 2 << 20            # opens the outputs in the first block
+INTERRUPT_WAIT_SEC = 20
+
+
+def run_cli_interrupt_test(binary: str) -> int:
+    """Ctrl-C mid-split: exit 130 and no half-written WAV left behind."""
+    print(f"\n{'=' * 60}")
+    print("  CLI: Ctrl-C during a split")
+    print(f"{'=' * 60}\n")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        # Sparse 2-channel 16-bit WAV: a signal at the start, zeros not stored on disk.
+        wav = os.path.join(tmp, "long.wav")
+        fmt = struct.pack("<HHIIHH", 1, 2, SAMPLE_RATE, SAMPLE_RATE * 4, 4, 16)
+        with open(wav, "wb") as f:
+            f.write(b"RIFF" + struct.pack("<I", 36 + INTERRUPT_DATA_BYTES) + b"WAVE")
+            f.write(b"fmt " + struct.pack("<I", len(fmt)) + fmt)
+            f.write(b"data" + struct.pack("<I", INTERRUPT_DATA_BYTES))
+            f.write(struct.pack("<h", 1000) * (INTERRUPT_SIGNAL_BYTES // 2))
+            f.truncate(f.tell() - INTERRUPT_SIGNAL_BYTES + INTERRUPT_DATA_BYTES)
+
+        out = os.path.join(tmp, "out")
+        proc = subprocess.Popen([binary, wav, "--output", out],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        def wavs() -> list:
+            return [n for n in os.listdir(out) if n.endswith(".wav")] if os.path.isdir(out) else []
+
+        deadline = time.monotonic() + INTERRUPT_WAIT_SEC
+        while not wavs() and proc.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        proc.send_signal(signal.SIGINT)
+        code = proc.wait(timeout=INTERRUPT_WAIT_SEC)
+
+        left = wavs()
+        if code == INTERRUPTED_EXIT and not left:
+            print(f"  OK    exit {code}, no WAV left")
+            return 0
+        print(f"  FAIL  exit {code} (expected {INTERRUPTED_EXIT}), left: {left}")
+        return 1

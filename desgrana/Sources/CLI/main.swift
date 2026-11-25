@@ -8,6 +8,21 @@ import Glibc
 import Darwin
 #endif
 
+// MARK: - Ctrl-C
+
+/// Set by the first Ctrl-C: the split stops at its next block and removes its files.
+private var interruptRequested: sig_atomic_t = 0
+/// Shell convention for a process ended by SIGINT.
+private let interruptedExitCode: Int32 = 128 + SIGINT
+
+/// The first Ctrl-C asks the split to stop cleanly; a second one kills at once.
+private func catchInterrupt() {
+    signal(SIGINT) { _ in
+        interruptRequested = 1
+        signal(SIGINT, SIG_DFL)
+    }
+}
+
 // MARK: - Minimal argument parsing (no dependencies)
 
 struct CLIArgs {
@@ -271,6 +286,7 @@ struct DesgranaCLI {
             // iXML track names + bext + cue (markers) are embedded before `data` at
             // file creation by splitSession; markers also get sidecar .txt/.mid exports.
             // In --json mode, splitSession's progress prints are silenced so stdout is pure JSON.
+            catchInterrupt()
             let result = try withStdout(silenced: cliArgs.json) {
                 let r = try splitSession(
                     sessionDir: sessionDir,
@@ -280,8 +296,10 @@ struct DesgranaCLI {
                     channelNames: channelNames,
                     useShortFilenames: cliArgs.shortNames,
                     takes: wavFiles,
-                    markers: sessionInfo?.markerSamples ?? []
+                    markers: sessionInfo?.markerSamples ?? [],
+                    isCancelled: { interruptRequested != 0 }
                 )
+                signal(SIGINT, SIG_DFL)
                 if let info = sessionInfo, !info.markerSamples.isEmpty {
                     exportMarkers(info, to: outputDir, prefix: pfx)
                     exportMIDIMarkers(info, to: outputDir, prefix: pfx)
@@ -318,6 +336,8 @@ struct DesgranaCLI {
             }
         } catch let err as SplitError {
             fatal(err.description, exitCode: err.exitCode)
+        } catch is CancellationError {
+            fatal("interrupted, partial files removed", exitCode: interruptedExitCode)
         } catch {
             fatal("\(error)")
         }
@@ -466,6 +486,7 @@ struct DesgranaCLI {
             1    Bad arguments or session directory not found
             2    Filesystem error (cannot read input or write output)
             3    Format error (invalid WAV, channel count mismatch between takes)
+            130  Interrupted by Ctrl-C (partial files removed)
 
         EXAMPLES:
             desgrana /Volumes/SD/X_LIVE/4B5C62B0

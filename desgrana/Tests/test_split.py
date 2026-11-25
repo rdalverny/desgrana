@@ -39,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from regression.cases import CASES
 from regression.cli import (
     run_cli_error_tests,
+    run_cli_interrupt_test,
     run_cli_json_tests,
     run_cli_output_tests,
     run_fallback_tests,
@@ -107,6 +108,7 @@ def main() -> None:
     total_failures += run_cli_error_tests(binary)
     total_failures += run_cli_output_tests(binary, fixtures_dir)
     total_failures += run_cli_json_tests(binary, fixtures_dir, var_dir)
+    total_failures += run_cli_interrupt_test(binary)
     total_failures += run_fallback_tests(binary, var_dir)
     total_failures += run_ixml_test(binary, var_dir)
 
