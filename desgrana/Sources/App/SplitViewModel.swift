@@ -41,6 +41,8 @@ class SplitViewModel: ObservableObject {
     @Published var session = Session()
     @Published var state: SplitState = .idle
     @Published var customOutputDir: URL?
+    /// Folder name typed by the user; nil follows the session name. Reset per session.
+    @Published var customFolderName: String?
     @Published var shortFilenames: Bool = true
     /// When on, a machine-readable `<prefix>report.json` is written into the output
     /// folder after each extraction. Off by default (nothing is emitted).
@@ -92,15 +94,25 @@ class SplitViewModel: ObservableObject {
     func linkChannels(_ left: Int, _ right: Int) { session.linkChannels(left, right) }
     func resetPairs() { session.resetPairs() }
 
-    func defaultOutputDir(for sessionDir: URL) -> URL {
-        let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first!
-        let name = sessionName.isEmpty ? sessionDir.lastPathComponent : sessionName
-        return desktop.appendingPathComponent(name.replacingOccurrences(of: " ", with: "_"))
+    var outputParent: URL {
+        customOutputDir ?? FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first!
+    }
+
+    func folderName(for sessionDir: URL) -> String {
+        if let custom = customFolderName, !sessionFolderName(custom).isEmpty {
+            return sessionFolderName(custom)
+        }
+        return sessionFolderName(sessionName.isEmpty ? sessionDir.lastPathComponent : sessionName)
+    }
+
+    func outputDir(for sessionDir: URL) -> URL {
+        outputParent.appendingPathComponent(folderName(for: sessionDir))
     }
 
     // MARK: - Loading
 
     func loadSession(url: URL) {
+        customFolderName = nil
         switch Session.load(input: url) {
         case .ambiguous:
             session = Session()
@@ -138,7 +150,7 @@ class SplitViewModel: ObservableObject {
     }
 
     func split(sessionDir: URL) {
-        let outputDir = customOutputDir ?? defaultOutputDir(for: sessionDir)
+        let outputDir = self.outputDir(for: sessionDir)
 
         let pfx: String
         if shortFilenames {
@@ -244,6 +256,7 @@ class SplitViewModel: ObservableObject {
     }
 
     func reset() {
+        customFolderName = nil
         session = Session()
         state = .idle
         lastMarkers = []

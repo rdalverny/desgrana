@@ -15,6 +15,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
@@ -25,6 +26,7 @@
 #include <QMimeData>
 #include <QProcess>
 #include <QProgressBar>
+#include <QRegularExpression>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QStandardPaths>
@@ -53,6 +55,25 @@ static QString dropZoneIdleStyle(const QPalette &pal) {
     b.setAlphaF(0.30);
     return QString("QFrame#dropZone { border: 2px dashed %1; border-radius: 12px; }")
         .arg(paletteRgba(b));
+}
+
+// Same rule as sessionFolderName in Core: "Live at Paris" -> "Live_at_Paris".
+static QString sessionFolderName(QString name) {
+    static const QRegularExpression unsafe(R"([/\\:*?"<>|\x00-\x1f\x7f])");
+    static const QRegularExpression spaces(R"(\s+)");
+    return name.remove(unsafe).trimmed().replace(spaces, "_");
+}
+
+// Same rule as saveLocation in Core: picking ~/Shows/LIVE for "LIVE" saves into
+// ~/Shows/LIVE, not ~/Shows/LIVE/LIVE.
+static QString saveLocation(const QString &picked, const QString &folderName) {
+    const QFileInfo info(picked);
+    return info.fileName() == folderName ? info.absolutePath() : picked;
+}
+
+// Hidden files such as .DS_Store don't count.
+static bool isOccupied(const QString &dir) {
+    return !QDir(dir).isEmpty(QDir::AllEntries | QDir::NoDotAndDotDot);
 }
 
 static QString dropZoneErrorStyle() {
@@ -361,19 +382,39 @@ void DesgranaWindow::buildReadyPage() {
     auto *outputSep = new QFrame;
     outputSep->setFixedHeight(16);
 
-    auto *outputLabel = new QLabel("Output folder");
-    outputLabel->setForegroundRole(QPalette::PlaceholderText);
-    {
-        QFont f = outputLabel->font();
-        f.setPixelSize(11);
-        outputLabel->setFont(f);
-    }
+    auto *saveToLabel = new QLabel("Save to");
+    saveToLabel->setForegroundRole(QPalette::PlaceholderText);
+    auto *folderNameLabel = new QLabel("Folder name");
+    folderNameLabel->setForegroundRole(QPalette::PlaceholderText);
 
-    m_outputEdit = new QLineEdit;
-    m_outputEdit->setPlaceholderText("Output directory");
-    connect(m_outputEdit, &QLineEdit::textChanged, this, &DesgranaWindow::checkOutputExists);
+    m_outputParentEdit = new QLineEdit;
+    m_outputParentEdit->setPlaceholderText("Folder that receives the session folder");
+    connect(m_outputParentEdit, &QLineEdit::textChanged, this, &DesgranaWindow::checkOutputExists);
 
-    m_outputWarningLabel = new QLabel("This folder already exists \xe2\x80\x94 files may be overwritten.");
+    m_browseBtn = new QPushButton("Change\xe2\x80\xa6");
+    connect(m_browseBtn, &QPushButton::clicked, this, &DesgranaWindow::browseOutput);
+
+    m_folderNameEdit = new QLineEdit;
+    m_folderNameEdit->setPlaceholderText("Session folder name");
+    connect(m_folderNameEdit, &QLineEdit::textEdited, this, [this] { m_folderNameEdited = true; });
+    connect(m_folderNameEdit, &QLineEdit::textChanged, this, &DesgranaWindow::checkOutputExists);
+
+    m_outputPathLabel = new QLabel;
+    m_outputPathLabel->setForegroundRole(QPalette::PlaceholderText);
+    m_outputPathLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+
+    auto *outputGrid = new QGridLayout;
+    outputGrid->setContentsMargins(0, 0, 0, 0);
+    outputGrid->setHorizontalSpacing(8);
+    outputGrid->setVerticalSpacing(4);
+    outputGrid->addWidget(saveToLabel, 0, 0);
+    outputGrid->addWidget(m_outputParentEdit, 0, 1);
+    outputGrid->addWidget(m_browseBtn, 0, 2);
+    outputGrid->addWidget(folderNameLabel, 1, 0);
+    outputGrid->addWidget(m_folderNameEdit, 1, 1, 1, 2);
+    outputGrid->addWidget(m_outputPathLabel, 2, 1, 1, 2);
+
+    m_outputWarningLabel = new QLabel("This folder is not empty \xe2\x80\x94 files may be overwritten.");
     m_outputWarningLabel->setStyleSheet("QLabel { color: #FF9500; }");
     {
         QFont f = m_outputWarningLabel->font();
@@ -393,10 +434,7 @@ void DesgranaWindow::buildReadyPage() {
     m_lowDiskWarningLabel->setWordWrap(true);
     m_lowDiskWarningLabel->setVisible(false);
 
-    // Bottom row: browse (left) + extract (right), mirroring macOS layout
-    m_browseBtn = new QPushButton("Choose a different folder\xe2\x80\xa6");
-    connect(m_browseBtn, &QPushButton::clicked, this, &DesgranaWindow::browseOutput);
-
+    // Bottom row: extract (right), mirroring macOS layout
     m_splitBtn = new QPushButton("Extract");
     m_splitBtn->setDefault(true);
     // Colors applied dynamically in applyDynamicStyles() to use QPalette::Highlight.
@@ -406,7 +444,6 @@ void DesgranaWindow::buildReadyPage() {
 
     auto *btnRow = new QHBoxLayout;
     btnRow->setContentsMargins(0, 0, 0, 0);
-    btnRow->addWidget(m_browseBtn);
     btnRow->addStretch();
     btnRow->addWidget(m_splitBtn);
 
@@ -420,8 +457,7 @@ void DesgranaWindow::buildReadyPage() {
     layout->addSpacing(4);
     layout->addWidget(m_channelScroll);
     layout->addWidget(outputSep);
-    layout->addWidget(outputLabel);
-    layout->addWidget(m_outputEdit);
+    layout->addLayout(outputGrid);
     layout->addWidget(m_outputWarningLabel);
     layout->addWidget(m_lowDiskWarningLabel);
     layout->addSpacing(12);
@@ -687,6 +723,7 @@ void DesgranaWindow::loadSession(const QString &path) {
         m_sessionName = info.completeBaseName();
     else
         m_sessionName = QString("NONAME_%1").arg(QDateTime::currentDateTime().toString("yyMMddHH"));
+    m_folderNameEdited = false;
     showReady();
     showSnapHint();
 }
@@ -736,17 +773,25 @@ void DesgranaWindow::onSessionNameChanged(const QString &name) {
 }
 
 void DesgranaWindow::updateOutputPath() {
-    const QString custom = Prefs::customOutputDir();
-    if (!custom.isEmpty() && QDir(custom).exists()) {
-        m_outputEdit->setText(custom);
-        checkOutputExists();
-        return;
+    QString parent = Prefs::customOutputDir();
+    if (parent.isEmpty() || !QDir(parent).exists()) {
+        parent = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
     }
 
-    const QString desktop = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
-    m_outputEdit->setText(QDir(desktop).filePath(
-        m_sessionName.trimmed().replace(' ', '_')));
+    m_outputParentEdit->setText(QDir::toNativeSeparators(parent));
+    if (!m_folderNameEdited) {
+        m_folderNameEdit->setText(sessionFolderName(m_sessionName));
+    }
     checkOutputExists();
+}
+
+// <Save to>/<Folder name>; an empty folder name falls back to the session name.
+QString DesgranaWindow::outputPath() const {
+    QString folder = sessionFolderName(m_folderNameEdit->text());
+    if (folder.isEmpty()) {
+        folder = sessionFolderName(m_sessionName);
+    }
+    return QDir(QDir::fromNativeSeparators(m_outputParentEdit->text().trimmed())).filePath(folder);
 }
 
 void DesgranaWindow::openPreferences() {
@@ -757,15 +802,16 @@ void DesgranaWindow::openPreferences() {
 }
 
 void DesgranaWindow::checkOutputExists() {
-    const bool exists = QDir(m_outputEdit->text()).exists();
-    m_outputWarningLabel->setVisible(exists);
+    const QString target = outputPath();
+    m_outputPathLabel->setText("\xe2\x86\x92 " + QDir::toNativeSeparators(target));
+    m_outputWarningLabel->setVisible(isOccupied(target));
 
     // Warn if the destination volume has less than 2x the expected output size.
     // Resolve the storage of the nearest existing ancestor (the target dir may not
     // exist yet).
     bool lowDisk = false;
     if (m_expectedOutputBytes > 0) {
-        QString probe = m_outputEdit->text();
+        QString probe = target;
         while (!probe.isEmpty() && !QDir(probe).exists()) {
             const QString parent = QFileInfo(probe).absolutePath();
             if (parent == probe) break;   // reached the root
@@ -790,14 +836,18 @@ void DesgranaWindow::checkOutputExists() {
 }
 
 void DesgranaWindow::browseOutput() {
-    QFileDialog dlg(this, "Output directory", m_outputEdit->text());
+    QFileDialog dlg(this, "Choose where to create the session folder",
+                    QDir::fromNativeSeparators(m_outputParentEdit->text().trimmed()));
     dlg.setAcceptMode(QFileDialog::AcceptSave);
     dlg.setFileMode(QFileDialog::Directory);
     dlg.setOption(QFileDialog::ShowDirsOnly);
     dlg.setOption(QFileDialog::DontConfirmOverwrite);
     if (dlg.exec() != QDialog::Accepted) return;
     const QStringList selected = dlg.selectedFiles();
-    if (!selected.isEmpty()) m_outputEdit->setText(selected.first());
+    if (!selected.isEmpty()) {
+        const QString name = QFileInfo(outputPath()).fileName();
+        m_outputParentEdit->setText(QDir::toNativeSeparators(saveLocation(selected.first(), name)));
+    }
 }
 
 void DesgranaWindow::browseSession() {
@@ -813,12 +863,12 @@ void DesgranaWindow::browseSession() {
 
 void DesgranaWindow::startSplit() {
     if (m_sessionPath.isEmpty()) return;
-    if (m_outputEdit->text().trimmed().isEmpty()) {
-        m_outputEdit->setFocus();
+    if (m_outputParentEdit->text().trimmed().isEmpty()) {
+        m_outputParentEdit->setFocus();
         return;
     }
 
-    m_lastOutputPath = m_outputEdit->text();
+    m_lastOutputPath = outputPath();
     showSplitting();
 
     SplitWorker::Params p;

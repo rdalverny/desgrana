@@ -285,8 +285,8 @@ void PreferencesDialog::refreshOutputDir() {
     m_resetOutputBtn->setVisible(!dir.isEmpty());
 
     if (dir.isEmpty()) {
-        m_outputDir->setText("Default output folder: Desktop/<session name>");
+        m_outputDir->setText("Save sessions to: Desktop");
         return;
     }
-    m_outputDir->setText("Output folder: " + QDir::toNativeSeparators(dir));
+    m_outputDir->setText("Save sessions to: " + QDir::toNativeSeparators(dir));
 }

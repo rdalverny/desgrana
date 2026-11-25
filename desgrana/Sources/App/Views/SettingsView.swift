@@ -26,15 +26,10 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                if let dir = vm.customOutputDir {
-                    LabeledContent("Output folder") {
-                        Text(dir.path)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                } else {
-                    Text("Default output folder: ~/Desktop/<session name>")
-                        .foregroundStyle(.secondary)
+                LabeledContent("Save sessions to") {
+                    Text(vm.customOutputDir?.path ?? "~/Desktop")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 }
                 HStack {
                     Button("Choose…") {
@@ -42,6 +37,8 @@ struct SettingsView: View {
                         panel.canChooseFiles = false
                         panel.canChooseDirectories = true
                         panel.canCreateDirectories = true
+                        panel.title = "Choose where to create session folders"
+                        panel.prompt = "Choose"
                         if panel.runModal() == .OK { vm.customOutputDir = panel.url }
                     }
                     if vm.customOutputDir != nil {

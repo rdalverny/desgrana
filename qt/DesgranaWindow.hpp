@@ -58,6 +58,7 @@ private:
     void handleChannelRowClick(QWidget *row);
     void updateOutputPath();
     void checkOutputExists();
+    QString outputPath() const;
     void checkForUpdate();
     void applyDynamicStyles();
     void changeEvent(QEvent *e) override;
@@ -81,7 +82,10 @@ private:
     QWidget     *m_channelContainer = nullptr;
     std::map<int, QLabel*> m_badgeLabels;
     std::map<int, QLabel*> m_chnumLabels;
-    QLineEdit   *m_outputEdit;
+    QLineEdit   *m_outputParentEdit;
+    QLineEdit   *m_folderNameEdit;
+    QLabel      *m_outputPathLabel;
+    bool         m_folderNameEdited = false;  // follows the session name until typed in
     QLabel      *m_outputWarningLabel;
     QLabel      *m_lowDiskWarningLabel = nullptr;
     QPushButton *m_browseBtn;

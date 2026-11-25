@@ -7,7 +7,6 @@ struct ContentView: View {
     @EnvironmentObject private var vm: SplitViewModel
     @EnvironmentObject private var appDelegate: AppDelegate
     @State private var sessionNameHovered = false
-    @State private var destHovered = false
     @State private var updateInfo: UpdateInfo?
     @State private var showUpdateSheet = false
     @State private var showUpToDateAlert = false
@@ -134,11 +133,6 @@ struct ContentView: View {
                 }
 
                 HStack(alignment: .center) {
-                    Button("Choose a different folder…") {
-                        chooseOutputDir(sessionDir: sessionDir)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                     Spacer()
                     Button("Extract") { vm.split(sessionDir: sessionDir) }
                         .buttonStyle(.borderedProminent)
@@ -178,62 +172,63 @@ struct ContentView: View {
     }
 
     func destinationLine(sessionDir: URL) -> some View {
-        let outputURL = vm.customOutputDir ?? vm.defaultOutputDir(for: sessionDir)
-        let outputExists = FileManager.default.fileExists(atPath: outputURL.path)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                Text("Output folder")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Image(systemName: "pencil")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .opacity(destHovered ? 0.6 : 0)
-            }
-            HStack(spacing: 6) {
-                Image(systemName: "folder")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                Text(String(displayPath(outputURL).prefix(300)))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if vm.customOutputDir != nil {
-                    Button {
-                        vm.customOutputDir = nil
-                    } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+        let outputURL = vm.outputDir(for: sessionDir)
+        // Shows what was typed, even empty; the folder falls back to the session name.
+        let folderName = Binding(
+            get: { vm.customFolderName ?? vm.folderName(for: sessionDir) },
+            set: { vm.customFolderName = $0 }
+        )
+
+        return Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
+            GridRow {
+                Text("Save to").foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text(displayPath(vm.outputParent))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if vm.customOutputDir != nil {
+                        Button {
+                            vm.customOutputDir = nil
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Back to the Desktop")
                     }
-                    .buttonStyle(.plain)
+                    Button("Change\u{2026}") { chooseOutputDir(sessionDir: sessionDir) }
+                        .controlSize(.small)
                 }
             }
-            .font(.callout)
-            if outputExists {
-                Label("This folder already exists — files may be overwritten.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+            GridRow {
+                Text("Folder name").foregroundStyle(.secondary)
+                TextField("Folder name", text: folderName)
+                    .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
             }
-            if let lowDisk = lowDiskWarning(sessionDir: sessionDir, outputURL: outputURL) {
-                Label(lowDisk, systemImage: "externaldrive.badge.exclamationmark")
-                    .font(.caption)
-                    .foregroundStyle(.red)
+            GridRow {
+                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\u{2192} \(displayPath(outputURL))")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .foregroundStyle(.secondary)
+                    if isOccupied(outputURL) {
+                        Label("This folder is not empty - files may be overwritten.",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    if let lowDisk = lowDiskWarning(sessionDir: sessionDir, outputURL: outputURL) {
+                        Label(lowDisk, systemImage: "externaldrive.badge.exclamationmark")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
             }
         }
+        .font(.callout)
         .padding(.vertical, 4)
-        .padding(.horizontal, 4)
-        .background(
-            destHovered
-                ? RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.04))
-                : nil
-        )
-        .contentShape(Rectangle())
-        .onTapGesture { chooseOutputDir(sessionDir: sessionDir) }
-        .onHover { hovered in
-            destHovered = hovered
-            if hovered { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
-        }
-        .help("Click to change the output folder")
-        .padding(.horizontal, -4)
     }
 
     /// Returns a warning string when the destination volume has less than 2x the
@@ -304,10 +299,13 @@ struct ContentView: View {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
-        panel.title = "Choose output destination"
-        panel.directoryURL = vm.customOutputDir ?? vm.defaultOutputDir(for: sessionDir)
+        let name = vm.folderName(for: sessionDir)
+        panel.title = "Choose where to create the session folder"
+        panel.message = "Desgrana creates the \u{201C}\(name)\u{201D} folder inside the folder you choose."
+        panel.prompt = "Choose"
+        panel.directoryURL = vm.outputParent
         if panel.runModal() == .OK, let url = panel.url {
-            vm.customOutputDir = url
+            vm.customOutputDir = saveLocation(picked: url, folderName: name)
         }
     }
 

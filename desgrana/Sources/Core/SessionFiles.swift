@@ -25,6 +25,27 @@ func guardSnapshotSize(at url: URL) throws {
     }
 }
 
+/// True when `dir` holds at least one visible entry. Hidden files such as `.DS_Store` don't count.
+public func isOccupied(_ dir: URL) -> Bool {
+    guard let contents = try? FileManager.default.contentsOfDirectory(
+        at: dir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
+    ) else { return false }
+
+    return !contents.isEmpty
+}
+
+/// Name of the folder created for a session, safe for a filename: "Live at Paris" -> "Live_at_Paris".
+public func sessionFolderName(_ name: String) -> String {
+    sanitizeChannelName(name)
+}
+
+/// Where to create the session folder, from the folder the user picked. Picking a
+/// folder that already has its name saves into it: ~/Shows/LIVE for "LIVE" gives
+/// ~/Shows, not ~/Shows/LIVE/LIVE.
+public func saveLocation(picked: URL, folderName: String) -> URL {
+    picked.lastPathComponent == folderName ? picked.deletingLastPathComponent() : picked
+}
+
 /// All `.wav` files directly in `dir`, sorted by name.
 func wavFilesInDir(_ dir: URL) -> [URL] {
     guard let contents = try? FileManager.default.contentsOfDirectory(
