@@ -184,28 +184,54 @@ final class DAWExportTests: XCTestCase {
                                             markers: [], outputDir: dir, colors: ["Kick.wav": red])
         let content = try String(contentsOf: url)
 
-        XCTAssertTrue(content.contains("<PresentationInfo color=\"3726590207\"/>"))
-        XCTAssertEqual(content.components(separatedBy: "<PresentationInfo").count - 1, 1,
-                       "uncolored track has no PresentationInfo")
+        XCTAssertTrue(content.contains("flags=\"AudioTrack,OrderSet\" color=\"3726590207\""))
+        XCTAssertTrue(content.contains("flags=\"AudioTrack,OrderSet\" color=\"0\""),
+                      "uncolored track keeps Ardour's default color")
     }
 
-    func testArdourStereoChannelCount() throws {
+    // Ardour 7 loads a stereo file as one Source per channel of the same file; the
+    // region reads both. Verified with Ardour 7.3 (scripts/ardour-check).
+    func testArdourStereoRegionReadsBothChannels() throws {
         let dir = try tmpDir()
         defer { try? FileManager.default.removeItem(at: dir) }
 
+        let stereo = dir.appendingPathComponent("Stereo.wav")
         let wavs: [(url: URL, channels: Int)] = [
-            (dir.appendingPathComponent("Mono.wav"),   1),
-            (dir.appendingPathComponent("Stereo.wav"), 2)
+            (dir.appendingPathComponent("Mono.wav"), 1),
+            (stereo, 2)
         ]
         let url = try generateArdourSession(wavs: wavs, duration: 10, sampleRate: 48000,
                                             markers: [], outputDir: dir)
         let content = try String(contentsOf: url)
 
-        // Both Route and Diskstream carry the channel count.
-        let mono   = content.components(separatedBy: "channels=\"1\"").count - 1
-        let stereo = content.components(separatedBy: "channels=\"2\"").count - 1
-        XCTAssertEqual(mono,   2, "expected 2 occurrences of channels=\"1\" (Route + Diskstream)")
-        XCTAssertEqual(stereo, 2, "expected 2 occurrences of channels=\"2\" (Route + Diskstream)")
+        let stereoSources = content.components(separatedBy: "\n")
+            .filter { $0.contains("<Source name=\"\(stereo.path)\"") }
+        XCTAssertEqual(stereoSources.count, 2)
+        XCTAssertTrue(stereoSources.contains { $0.contains("channel=\"0\"") })
+        XCTAssertTrue(stereoSources.contains { $0.contains("channel=\"1\"") })
+        XCTAssertTrue(content.contains("source-1="))
+        XCTAssertTrue(content.contains("master-source-1="))
+        XCTAssertEqual(content.components(separatedBy: "channels=\"2\"").count - 1, 2,
+                       "whole-file region + playlist region")
+    }
+
+    // Without these, Ardour 7.3 refuses the session ("Cannot get samplerate",
+    // "Invalid or corrupt session state").
+    func testArdourSessionHasRequiredSections() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let wavs: [(url: URL, channels: Int)] = [(dir.appendingPathComponent("BD.wav"), 1)]
+        let url = try generateArdourSession(wavs: wavs, duration: 10, sampleRate: 48000,
+                                            markers: [], outputDir: dir)
+        let content = try String(contentsOf: url)
+
+        XCTAssertTrue(content.contains("<Session version=\"7002\""))
+        for section in ["<Config>", "<Sources>", "<Regions>", "<Locations>", "<Routes>",
+                        "<Playlists>", "<RouteGroups/>", "<TempoMap "] {
+            XCTAssertTrue(content.contains(section), section)
+        }
+        XCTAssertTrue(content.contains("flags=\"MasterOut,OrderSet\""), "master bus")
     }
 
     func testArdourMarkerSample() throws {
@@ -217,9 +243,9 @@ final class DAWExportTests: XCTestCase {
                                             markers: [(2.0, "Drop")], outputDir: dir)
         let content = try String(contentsOf: url)
 
-        // 2.0s × 48000 = 96000 samples
+        // Ardour 7 positions are superclock ticks: 2.0 s x 282240000 = 564480000
         XCTAssertTrue(content.contains("name=\"Drop\""))
-        XCTAssertTrue(content.contains("start=\"96000\""))
+        XCTAssertTrue(content.contains("start=\"a564480000\""))
         XCTAssertTrue(content.contains("flags=\"IsMark\""))
     }
 

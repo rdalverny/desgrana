@@ -152,9 +152,17 @@ public func generateAudacityLOF(
     return lofURL
 }
 
-/// Generates a minimal Ardour session file (.ardour) referencing the given WAV files.
-/// XML format verified against session version 3002 (Ardour 6/7).
-/// Test with actual Ardour before shipping.
+/// Ardour 7 session format, checked with Ardour 7.3 (scripts/ardour-check).
+private enum Ardour {
+    static let sessionVersion = "7002"
+    /// Ardour 7 positions are superclock ticks ("a<ticks>"), not samples.
+    static let superclocksPerSecond = 282_240_000.0
+    static let mainBus = "Master"
+    static let busChannels = 2
+    static let defaultColor: UInt32 = 0
+}
+
+/// Generates an Ardour 7 session file (.ardour) referencing the given WAV files.
 public func generateArdourSession(
     wavs: [(url: URL, channels: Int)],
     duration: Double,
@@ -163,40 +171,12 @@ public func generateArdourSession(
     outputDir: URL,
     colors: [String: TrackColor] = [:]
 ) throws -> URL {
-    struct Track {
-        let wav: URL
-        let name: String
-        let frames: Int64
-        let channels: Int
-        let color: TrackColor?
-        let sourceID: Int
-        let regionID: Int
-        let playlistID: Int
-        let routeID: Int
-        let diskstreamID: Int
-    }
-
     var idCounter = 1
     func nextID() -> Int { defer { idCounter += 1 }; return idCounter }
 
-    let sessionFrames = Int64(duration * sampleRate)
-
-    let tracks: [Track] = wavs.map { wav in
-        Track(
-            wav: wav.url,
-            name: wav.url.deletingPathExtension().lastPathComponent,
-            frames: sessionFrames,
-            channels: wav.channels,
-            color: colors[wav.url.lastPathComponent],
-            sourceID: nextID(), regionID: nextID(),
-            playlistID: nextID(), routeID: nextID(), diskstreamID: nextID()
-        )
+    func position(_ seconds: Double) -> String {
+        "a\(Int64((seconds * Ardour.superclocksPerSecond).rounded()))"
     }
-
-    let sessionEnd   = tracks.map(\.frames).max() ?? 0
-    let sessionLocID = nextID()
-    let markerIDs    = markers.map { _ in nextID() }
-    let sessionName  = outputDir.lastPathComponent
 
     func x(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;")
@@ -210,148 +190,150 @@ public func generateArdourSession(
         return selfClosing ? "<\(name) \(a)/>" : "<\(name) \(a)>"
     }
 
-    var lines: [String] = [
+    /// An input or output with one port per channel, each optionally connected.
+    func io(_ route: String, input: Bool, channels: Int, connections: [String] = []) -> [String] {
+        let direction = input ? "Input" : "Output"
+        let portPrefix = input ? "audio_in" : "audio_out"
+        var lines = ["      " + tag("IO", [("name", x(route)), ("id", "\(nextID())"),
+                                           ("direction", direction), ("default-type", "audio")],
+                                    selfClosing: false)]
+        for ch in 0 ..< channels {
+            let port = tag("Port", [("type", "audio"), ("name", "\(x(route))/\(portPrefix) \(ch + 1)")],
+                           selfClosing: false)
+            let link = connections.indices.contains(ch)
+                ? tag("Connection", [("other", x(connections[ch]))]) : ""
+            lines.append("        " + port + link + "</Port>")
+        }
+        return lines + ["      </IO>"]
+    }
+
+    /// Ardour logs an error and adds a fader when a route has none.
+    func fader() -> String {
+        tag("Processor", [("id", "\(nextID())"), ("name", "Amp"), ("active", "1"), ("type", "amp")],
+            selfClosing: false)
+            + tag("Controllable", [("name", "gaincontrol"), ("id", "\(nextID())"),
+                                   ("flags", "GainLike"), ("value", "1")])
+            + "</Processor>"
+    }
+
+    let length = position(duration) + "@a0"
+    let mainBusInputs = (1 ... Ardour.busChannels).map { "\(Ardour.mainBus)/audio_in \($0)" }
+
+    var sources: [String] = []
+    var regions: [String] = []
+    var playlists: [String] = []
+    var routes: [String] = []
+
+    routes.append("    " + tag("Route", [
+        ("version", Ardour.sessionVersion), ("id", "\(nextID())"), ("name", Ardour.mainBus),
+        ("default-type", "audio"), ("strict-io", "1"), ("active", "1")
+    ], selfClosing: false) + ">")
+    routes.append("      " + tag("PresentationInfo", [("order", "0"), ("flags", "MasterOut,OrderSet"),
+                                                        ("color", "\(Ardour.defaultColor)")]))
+    routes += io(Ardour.mainBus, input: true, channels: Ardour.busChannels)
+    routes += io(Ardour.mainBus, input: false, channels: Ardour.busChannels)
+    routes += ["      " + fader(), "    </Route>"]
+
+    for (order, wav) in wavs.enumerated() {
+        let name = x(wav.url.deletingPathExtension().lastPathComponent)
+        let path = x(wav.url.path)
+
+        // One Source per channel of the same file.
+        let sourceIDs = (0 ..< wav.channels).map { _ in nextID() }
+        for (ch, id) in sourceIDs.enumerated() {
+            sources.append("    " + tag("Source", [
+                ("name", path), ("type", "audio"), ("flags", ""), ("id", "\(id)"),
+                ("channel", "\(ch)"), ("origin", path), ("gain", "1")
+            ]))
+        }
+
+        let sourceAttrs = sourceIDs.enumerated().flatMap { ch, id in
+            [("source-\(ch)", "\(id)"), ("master-source-\(ch)", "\(id)")]
+        }
+        func region(wholeFile: Bool) -> String {
+            tag("Region", [
+                ("name", name), ("whole-file", wholeFile ? "1" : "0"),
+                ("start", "a0"), ("length", length), ("position", "a0"),
+                ("id", "\(nextID())"), ("type", "audio")
+            ] + sourceAttrs + [("channels", "\(wav.channels)")])
+        }
+
+        regions.append("    " + region(wholeFile: true))
+
+        let routeID = nextID()
+        let playlistID = nextID()
+        playlists += [
+            "    " + tag("Playlist", [
+                ("id", "\(playlistID)"), ("name", name), ("type", "audio"),
+                ("orig-track-id", "\(routeID)"), ("shared-with-ids", ""),
+                ("frozen", "0"), ("combine-ops", "0")
+            ], selfClosing: false) + ">",
+            "      " + region(wholeFile: false),
+            "    </Playlist>"
+        ]
+
+        let color = colors[wav.url.lastPathComponent]?.ardourColor ?? Ardour.defaultColor
+        routes.append("    " + tag("Route", [
+            ("version", Ardour.sessionVersion), ("id", "\(routeID)"), ("name", name),
+            ("default-type", "audio"), ("strict-io", "0"), ("active", "1"),
+            ("audio-playlist", "\(playlistID)"), ("mode", "Normal")
+        ], selfClosing: false) + ">")
+        routes.append("      " + tag("PresentationInfo", [("order", "\(order + 1)"),
+                                                            ("flags", "AudioTrack,OrderSet"),
+                                                            ("color", "\(color)")]))
+        routes += io(name, input: true, channels: wav.channels)
+        routes += io(name, input: false, channels: Ardour.busChannels, connections: mainBusInputs)
+        routes += ["      " + fader(), "    </Route>"]
+    }
+
+    var locations = ["    " + tag("Location", [
+        ("id", "\(nextID())"), ("name", "session"), ("start", "a0"),
+        ("end", position(duration)), ("flags", "IsSessionRange"), ("locked", "0")
+    ])]
+    for marker in markers {
+        locations.append("    " + tag("Location", [
+            ("id", "\(nextID())"), ("name", x(marker.name)), ("start", position(marker.time)),
+            ("end", position(marker.time)), ("flags", "IsMark"), ("locked", "0")
+        ]))
+    }
+
+    let sessionName = outputDir.lastPathComponent
+    var lines = [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         tag("Session", [
-            ("version",       "3002"),
-            ("name",          x(sessionName)),
-            ("sample-rate",   "\(Int(sampleRate))"),
-            ("end-is-free",   "1"),
-            ("id-counter",    "\(idCounter)"),
-            ("name-counter",  "1"),
-            ("event-counter", "0"),
-            ("vca-counter",   "1")
+            ("version", Ardour.sessionVersion), ("name", x(sessionName)),
+            ("sample-rate", "\(Int(sampleRate))"), ("id-counter", "\(idCounter)"),
+            ("name-counter", "1"), ("event-counter", "0"), ("vca-counter", "1")
         ], selfClosing: false) + ">",
-        "  <Sources>"
+        "  <Config>",
+        "    " + tag("Option", [("name", "native-file-data-format"), ("value", "FormatFloat")]),
+        "    " + tag("Option", [("name", "native-file-header-format"), ("value", "WAVE")]),
+        "  </Config>"
     ]
-
-    for t in tracks {
-        lines.append("  " + tag("Source", [
-            ("name",    x(t.wav.lastPathComponent)),
-            ("type",    "audio"),
-            ("flags",   ""),
-            ("id",      "\(t.sourceID)"),
-            ("channel", "0"),
-            ("origin",  "./\(x(t.wav.lastPathComponent))"),
-            ("gain",    "1")
-        ]))
-    }
-
-    lines += ["  </Sources>", "  <Regions/>", "  <Playlists>"]
-
-    for t in tracks {
-        lines += [
-            "  " + tag("Playlist", [
-                ("id",              "\(t.playlistID)"),
-                ("name",            "\(x(t.name)).1"),
-                ("type",            "audio"),
-                ("orig-track-id",   "\(t.routeID)"),
-                ("shared-with-ids", ""),
-                ("frozen",          "0"),
-                ("combine-ops",     "0")
-            ], selfClosing: false) + ">",
-            "    " + tag("Region", [
-                ("name",                  x(t.name)),
-                ("muted",                 "0"),
-                ("opaque",                "1"),
-                ("locked",                "0"),
-                ("video-locked",          "0"),
-                ("automatic",             "0"),
-                ("whole-file",            "1"),
-                ("import",                "0"),
-                ("external",              "1"),
-                ("sync-marked",           "0"),
-                ("left-of-split",         "0"),
-                ("right-of-split",        "0"),
-                ("hidden",                "0"),
-                ("position-locked",       "0"),
-                ("valid-transients",      "0"),
-                ("start",                 "0"),
-                ("length",                "\(t.frames)"),
-                ("position",              "0"),
-                ("beat",                  "0"),
-                ("sync-position",         "0"),
-                ("ancestral-start",       "0"),
-                ("ancestral-length",      "\(t.frames)"),
-                ("stretch",               "1"),
-                ("shift",                 "1"),
-                ("positional-lock-style", "AudioTime"),
-                ("layering-index",        "0"),
-                ("envelope-active",       "0"),
-                ("default-fade-in",       "0"),
-                ("default-fade-out",      "0"),
-                ("fade-in-active",        "1"),
-                ("fade-out-active",       "1"),
-                ("scale-amplitude",       "1"),
-                ("id",                    "\(t.regionID)"),
-                ("type",                  "audio"),
-                ("first-edit",            "nothing"),
-                ("source-0",              "\(t.sourceID)"),
-                ("master-source-0",       "\(t.sourceID)"),
-                ("channels",              "\(t.channels)")
-            ]),
-            "  </Playlist>"
-        ]
-    }
-
-    lines += ["  </Playlists>", "  <UnusedPlaylists/>", "  <Routes>"]
-
-    for t in tracks {
-        lines += [
-            "  " + tag("Route", [
-                ("id",                  "\(t.routeID)"),
-                ("name",                x(t.name)),
-                ("default-type",        "audio"),
-                ("strict-io",           "1"),
-                ("active",              "1"),
-                ("denormal-protection", "0"),
-                ("meter-point",         "MeterPostFader"),
-                ("meter-type",          "MeterPeak"),
-                ("saved-meter-point",   "MeterPostFader"),
-                ("mode",                "Normal")
-            ], selfClosing: false) + ">"
-        ]
-        if let color = t.color {
-            lines.append("    " + tag("PresentationInfo", [("color", "\(color.ardourColor)")]))
-        }
-        lines += [
-            "    " + tag("Diskstream", [
-                ("flags",              "Recordable"),
-                ("playlist",           "\(x(t.name)).1"),
-                ("name",               x(t.name)),
-                ("id",                 "\(t.diskstreamID)"),
-                ("speed",              "1"),
-                ("capture-alignment",  "Automatic"),
-                ("record-safe",        "0"),
-                ("channels",           "\(t.channels)")
-            ]),
-            "  </Route>"
-        ]
-    }
-
-    lines += ["  </Routes>", "  <Locations>"]
-    lines.append("  " + tag("Location", [
-        ("id",                  "\(sessionLocID)"),
-        ("name",                "session"),
-        ("start",               "0"),
-        ("end",                 "\(sessionEnd)"),
-        ("flags",               "IsSessionRange"),
-        ("locked",              "0"),
-        ("position-lock-style", "AudioTime")
-    ]))
-    for (i, marker) in markers.enumerated() {
-        let sample = Int64(marker.time * sampleRate)
-        lines.append("  " + tag("Location", [
-            ("id",                  "\(markerIDs[i])"),
-            ("name",                x(marker.name)),
-            ("start",               "\(sample)"),
-            ("end",                 "\(sample)"),
-            ("flags",               "IsMark"),
-            ("locked",              "0"),
-            ("position-lock-style", "AudioTime")
-        ]))
-    }
-    lines += ["  </Locations>", "</Session>"]
+    lines += ["  <Sources>"] + sources + ["  </Sources>"]
+    lines += ["  <Regions>"] + regions + ["  </Regions>"]
+    lines += ["  <Locations>"] + locations + ["  </Locations>"]
+    lines += ["  <Routes>"] + routes + ["  </Routes>"]
+    lines += ["  <Playlists>"] + playlists + ["  </Playlists>"]
+    lines += [
+        "  <UnusedPlaylists/>",
+        "  <RouteGroups/>",
+        "  <TempoMap superclocks-per-second=\"\(Int(Ardour.superclocksPerSecond))\">",
+        "    <Tempos>",
+        "      " + tag("Tempo", [
+            ("npm", "120"), ("enpm", "120"), ("note-type", "4"), ("type", "Tempo::Constant"),
+            ("active", "1"), ("locked-to-meter", "0"), ("continuing", "0"), ("sclock", "0"),
+            ("quarters", "0:0"), ("bbt", "1|1|0"), ("omega", "0")
+        ]),
+        "    </Tempos>",
+        "    <Meters>",
+        "      " + tag("Meter", [("note-value", "4"), ("divisions-per-bar", "4"), ("sclock", "0"),
+                                 ("quarters", "0:0"), ("bbt", "1|1|0")]),
+        "    </Meters>",
+        "    <MusicTimes/>",
+        "  </TempoMap>",
+        "</Session>"
+    ]
 
     let content = lines.joined(separator: "\n") + "\n"
     let ardourURL = outputDir.appendingPathComponent(sessionName + ".ardour")
