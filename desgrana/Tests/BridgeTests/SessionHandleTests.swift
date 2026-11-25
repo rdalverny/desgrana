@@ -14,6 +14,7 @@ final class SessionHandleTests: XCTestCase {
     private let bufLen: Int32 = 512
     private let reportNone: Int32 = 0
     private let dawReaper: Int32 = 0
+    private let dawArdour: Int32 = 1
 
     private var outputDir: URL!
 
@@ -155,6 +156,46 @@ final class SessionHandleTests: XCTestCase {
 
         var err = [CChar](repeating: 0, count: Int(bufLen))
         XCTAssertEqual(desgrana_session_export_daw(handle, dawReaper, nil, 0, &err, bufLen), -1)
+    }
+
+    // Ardour finds files by name only inside the session's media folder.
+    func testArdourExportCopiesOutputsIntoTheSession() throws {
+        let handle = try open("case08_usb_stereo/session")
+        defer { desgrana_session_close(handle) }
+
+        XCTAssertEqual(desgrana_session_ardour_copy_bytes(handle), 0, "nothing extracted yet")
+        split(handle, prefix: "")
+        XCTAssertGreaterThan(desgrana_session_ardour_copy_bytes(handle), 0)
+
+        var err = [CChar](repeating: 0, count: Int(bufLen))
+        XCTAssertEqual(desgrana_session_export_daw(handle, dawArdour, nil, 0, &err, bufLen), 0,
+                       String(cString: err))
+
+        let media = outputDir.appendingPathComponent("interchange")
+            .appendingPathComponent(outputDir.lastPathComponent).appendingPathComponent("audiofiles")
+        let copied = Set(try FileManager.default.contentsOfDirectory(atPath: media.path))
+        let extracted = try outputFiles().filter { $0.hasSuffix(".wav") }
+        XCTAssertEqual(copied, extracted)
+        XCTAssertEqual(desgrana_session_ardour_copy_bytes(handle), 0, "a second export copies nothing")
+    }
+
+    // Another session's folder in interchange blocks the export until the user replaces it.
+    func testArdourConflictsBlockExportUntilRemoved() throws {
+        let handle = try open("case08_usb_stereo/session")
+        defer { desgrana_session_close(handle) }
+
+        split(handle, prefix: "")
+        try FileManager.default.createDirectory(
+            at: outputDir.appendingPathComponent("interchange/OldName"), withIntermediateDirectories: true)
+        XCTAssertEqual(desgrana_session_ardour_conflicts(handle), 1)
+
+        var err = [CChar](repeating: 0, count: Int(bufLen))
+        XCTAssertEqual(desgrana_session_export_daw(handle, dawArdour, nil, 0, &err, bufLen), -1)
+
+        XCTAssertEqual(desgrana_session_remove_ardour_conflicts(handle, &err, bufLen), 0, String(cString: err))
+        XCTAssertEqual(desgrana_session_ardour_conflicts(handle), 0)
+        XCTAssertEqual(desgrana_session_export_daw(handle, dawArdour, nil, 0, &err, bufLen), 0,
+                       String(cString: err))
     }
 
     func testExportReferencesSplitOutputs() throws {

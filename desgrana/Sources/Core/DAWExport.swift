@@ -168,6 +168,100 @@ private enum Ardour {
     static let defaultColor: UInt32 = 0
 }
 
+public enum DAWExportError: Error, CustomStringConvertible {
+    case ardourMediaInUse(Int)
+
+    public var description: String {
+        switch self {
+        case .ardourMediaInUse(let count):
+            return "\(count) item(s) in 'interchange' are not from this extraction"
+        }
+    }
+}
+
+/// Where Ardour looks up a session's audio files by name: a session holding its files
+/// there still opens after its folder moves.
+public func ardourMediaDir(_ outputDir: URL) -> URL {
+    outputDir.appendingPathComponent("interchange")
+        .appendingPathComponent(outputDir.lastPathComponent)
+        .appendingPathComponent("audiofiles")
+}
+
+private func fileSize(_ url: URL) -> UInt64? {
+    (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? UInt64
+}
+
+/// A copy of the same size counts as done, so a second export copies nothing.
+private func isCopied(_ wav: URL, to copy: URL) -> Bool {
+    guard let copied = fileSize(copy) else {
+        return false
+    }
+
+    return copied == fileSize(wav)
+}
+
+private func visibleEntries(_ dir: URL) -> [URL] {
+    let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+    return names.filter { !$0.hasPrefix(".") }.sorted().map { dir.appendingPathComponent($0) }
+}
+
+/// What stands in the way of an Ardour export: another session's folder in
+/// `interchange` (Ardour then refuses to open), or a media file that is not an
+/// identical copy of one of `wavs`.
+public func ardourMediaConflicts(_ wavs: [URL], outputDir: URL) -> [URL] {
+    let interchange = outputDir.appendingPathComponent("interchange")
+    let foreign = visibleEntries(interchange).filter { $0.lastPathComponent != outputDir.lastPathComponent }
+
+    let byName = Dictionary(wavs.map { ($0.lastPathComponent, $0) }, uniquingKeysWith: { first, _ in first })
+    let stale = visibleEntries(ardourMediaDir(outputDir)).filter { file in
+        guard let wav = byName[file.lastPathComponent] else {
+            return true
+        }
+
+        return !isCopied(wav, to: file)
+    }
+
+    return foreign + stale
+}
+
+/// Deletes what `ardourMediaConflicts` lists. Only on the user's confirmation.
+public func removeArdourConflicts(_ wavs: [URL], outputDir: URL) throws {
+    for item in ardourMediaConflicts(wavs, outputDir: outputDir) {
+        try FileManager.default.removeItem(at: item)
+    }
+}
+
+/// Bytes `copyIntoArdourMedia` would copy.
+public func ardourCopyBytes(_ wavs: [URL], outputDir: URL) -> UInt64 {
+    let media = ardourMediaDir(outputDir)
+    return wavs
+        .filter { !isCopied($0, to: media.appendingPathComponent($0.lastPathComponent)) }
+        .reduce(0) { $0 + (fileSize($1) ?? 0) }
+}
+
+/// Copies the WAVs into the session's media folder, skipping those already there.
+/// Returns the copies, in order. Refuses while `ardourMediaConflicts` lists anything.
+public func copyIntoArdourMedia(_ wavs: [URL], outputDir: URL) throws -> [URL] {
+    let fm = FileManager.default
+    let conflicts = ardourMediaConflicts(wavs, outputDir: outputDir)
+    guard conflicts.isEmpty else {
+        throw DAWExportError.ardourMediaInUse(conflicts.count)
+    }
+
+    let media = ardourMediaDir(outputDir)
+    try fm.createDirectory(at: media, withIntermediateDirectories: true)
+
+    return try wavs.map { wav in
+        let copy = media.appendingPathComponent(wav.lastPathComponent)
+        if isCopied(wav, to: copy) {
+            return copy
+        }
+
+        try fm.copyItem(at: wav, to: copy)
+        return copy
+    }
+}
+
 /// Generates an Ardour 7 session file (.ardour) referencing the given WAV files.
 public func generateArdourSession(
     wavs: [(url: URL, channels: Int)],
@@ -242,7 +336,7 @@ public func generateArdourSession(
 
     for (order, wav) in wavs.enumerated() {
         let name = x(wav.url.deletingPathExtension().lastPathComponent)
-        let path = x(wav.url.path)
+        let path = x(sessionPath(wav.url, folder: ardourMediaDir(outputDir)))
 
         // One Source per channel of the same file.
         let sourceIDs = (0 ..< wav.channels).map { _ in nextID() }

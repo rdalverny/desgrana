@@ -14,8 +14,8 @@ func installedAudacity() -> DAWInfo? {
 /// Audacity tends to crash when handed a file to import while it is still
 /// cold-starting. To avoid that, if Audacity is not already running we launch it
 /// first and only open the LOF once the app is up; if it is already running we
-/// open the LOF directly.
-func openLOFInAudacity(_ lofURL: URL, appURL: URL) {
+/// open the LOF directly. `onOpened` runs once Audacity has the LOF.
+func openLOFInAudacity(_ lofURL: URL, appURL: URL, onOpened: @escaping () -> Void) {
     let isRunning = NSWorkspace.shared.runningApplications.contains {
         $0.bundleURL?.standardizedFileURL == appURL.standardizedFileURL
     }
@@ -24,9 +24,11 @@ func openLOFInAudacity(_ lofURL: URL, appURL: URL) {
         NSWorkspace.shared.open(
             [lofURL],
             withApplicationAt: appURL,
-            configuration: NSWorkspace.OpenConfiguration(),
-            completionHandler: nil
-        )
+            configuration: NSWorkspace.OpenConfiguration()
+        ) { _, error in
+            guard error == nil else { return }
+            DispatchQueue.main.async(execute: onOpened)
+        }
     }
 
     if isRunning {

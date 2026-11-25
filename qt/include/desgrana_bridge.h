@@ -158,8 +158,31 @@ int32_t desgrana_session_split(
 );
 
 /**
+ * Bytes an Ardour export would copy into the session's media folder
+ * (<output_dir>/interchange/<name>/audiofiles): 0 before any split, or once copied.
+ * Show it to the user before exporting.
+ */
+int64_t desgrana_session_ardour_copy_bytes(desgrana_session *session);
+
+/**
+ * Items in the way of an Ardour export: another session's folder in interchange
+ * (Ardour then refuses to open), or media files that are not copies of the last
+ * split. 0 before any split. While non-zero, the Ardour export fails.
+ */
+int32_t desgrana_session_ardour_conflicts(desgrana_session *session);
+
+/** Delete those items, after the user agreed. Returns 0, or -1 on error (err_buf filled). */
+int32_t desgrana_session_remove_ardour_conflicts(
+    desgrana_session *session,
+    char    *err_buf,                  /* nullable */
+    int32_t  err_len
+);
+
+/**
  * Generate a DAW session for the files written by the last desgrana_session_split,
- * with the snapshot's track colors and the SE_LOG markers.
+ * with the snapshot's track colors and the SE_LOG markers. For Ardour, the files are
+ * first copied into the session's media folder, so the session still opens after
+ * its folder moves; this can take a while.
  *
  * Returns 0 on success, -1 before any split or on error (err_buf filled).
  */

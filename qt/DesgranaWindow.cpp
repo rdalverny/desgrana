@@ -129,27 +129,79 @@ std::vector<DawTarget> detectDaws() {
     return found;
 }
 
+// Ardour opens a moved session only when its files sit in the session's media folder:
+// confirm the copy, and the removal of whatever else is in that folder.
+bool prepareArdour(desgrana_session *session, QWidget *parent) {
+    const int32_t conflicts = desgrana_session_ardour_conflicts(session);
+    const qint64 bytes = desgrana_session_ardour_copy_bytes(session);
+    if (conflicts == 0 && bytes == 0) return true;
+
+    QString text;
+    if (conflicts > 0) {
+        text = QString("The output folder's \"interchange\" folder holds %1 item(s) that are "
+                       "not from this extraction. Replace deletes them.\n\n").arg(conflicts);
+    }
+    if (bytes > 0) {
+        text += QString("Ardour needs its own copy of the extracted files (%1), inside the output "
+                        "folder, to keep the session working if the folder moves.")
+                    .arg(QLocale().formattedDataSize(bytes));
+    }
+
+    QMessageBox box(QMessageBox::Question, "Open in Ardour", text, QMessageBox::Cancel, parent);
+    QPushButton *accept = box.addButton(conflicts > 0 ? "Replace and Open" : "Copy and Open",
+                                        QMessageBox::AcceptRole);
+    // Deleting is the user's explicit choice, never the default.
+    if (conflicts > 0) {
+        box.setDefaultButton(QMessageBox::Cancel);
+    } else {
+        box.setDefaultButton(accept);
+    }
+    box.exec();
+    if (box.clickedButton() != accept) return false;
+    if (conflicts == 0) return true;
+
+    char err[512] = {};
+    if (desgrana_session_remove_ardour_conflicts(session, err, sizeof(err)) != 0) {
+        QMessageBox::warning(parent, "Open in Ardour",
+            QString("Could not delete:\n%1").arg(QString::fromUtf8(err)));
+        return false;
+    }
+    return true;
+}
+
 // Generate the session file for the last extraction, then launch the DAW on it.
-void launchDaw(int kind, const QString &exe, desgrana_session *session, QWidget *parent) {
-    char sessionPath[kPathMax] = {0};
-    char err[512] = {0};
+// The export runs off the UI thread (Ardour copies files).
+void launchDaw(int kind, const QString &exe, std::shared_ptr<desgrana_session> session,
+               QWidget *parent) {
+    if (kind == DESGRANA_DAW_ARDOUR && !prepareArdour(session.get(), parent)) return;
 
-    const int32_t rc = desgrana_session_export_daw(
-        session, kind,
-        sessionPath, sizeof(sessionPath),
-        err, sizeof(err));
+    struct Export {
+        int32_t rc = 0;
+        char    path[kPathMax] = {};
+        char    err[512] = {};
+    };
+    auto result = std::make_shared<Export>();
 
-    if (rc != 0) {
-        QMessageBox::warning(parent, "Open in DAW",
-            QString("Could not generate the session file:\n%1").arg(QString::fromUtf8(err)));
-        return;
-    }
+    parent->setEnabled(false);
+    QThread *thread = QThread::create([session, kind, result] {
+        result->rc = desgrana_session_export_daw(session.get(), kind,
+            result->path, sizeof(result->path), result->err, sizeof(result->err));
+    });
+    QObject::connect(thread, &QThread::finished, parent, [thread, result, exe, parent] {
+        thread->deleteLater();
+        parent->setEnabled(true);
 
-    const QString file = QString::fromUtf8(sessionPath);
-    if (!QProcess::startDetached(exe, QStringList{file})) {
-        QMessageBox::warning(parent, "Open in DAW",
-            QString("Could not launch:\n%1").arg(exe));
-    }
+        if (result->rc != 0) {
+            QMessageBox::warning(parent, "Open in DAW",
+                QString("Could not generate the session file:\n%1").arg(QString::fromUtf8(result->err)));
+            return;
+        }
+
+        if (!QProcess::startDetached(exe, QStringList{QString::fromUtf8(result->path)})) {
+            QMessageBox::warning(parent, "Open in DAW", QString("Could not launch:\n%1").arg(exe));
+        }
+    });
+    thread->start();
 }
 
 } // namespace
@@ -541,7 +593,7 @@ void DesgranaWindow::buildDonePage() {
             const int kind = d.kind;
             const QString exe = d.exe;
             connect(b, &QPushButton::clicked, this, [this, kind, exe]() {
-                launchDaw(kind, exe, m_session.get(), this);
+                launchDaw(kind, exe, m_session, this);
             });
             dawRow->addWidget(b);
         }

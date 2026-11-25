@@ -267,6 +267,119 @@ final class DAWExportTests: XCTestCase {
         XCTAssertTrue(content.contains("flags=\"IsMark\""))
     }
 
+    // MARK: - Ardour media folder
+
+    private func writeFile(_ url: URL, bytes: Int) throws {
+        try Data(count: bytes).write(to: url)
+    }
+
+    func testArdourMediaDirIsInsideTheSession() throws {
+        let dir = URL(fileURLWithPath: "/out/Show")
+        XCTAssertEqual(ardourMediaDir(dir).path, "/out/Show/interchange/Show/audiofiles")
+    }
+
+    // Only what is missing counts: a second "Open in Ardour" copies nothing.
+    func testArdourCopyBytesSkipsFilesAlreadyCopied() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let kick = dir.appendingPathComponent("Kick.wav")
+        let oh = dir.appendingPathComponent("OH.wav")
+        try writeFile(kick, bytes: 100)
+        try writeFile(oh, bytes: 300)
+        XCTAssertEqual(ardourCopyBytes([kick, oh], outputDir: dir), 400)
+
+        _ = try copyIntoArdourMedia([kick], outputDir: dir)
+        XCTAssertEqual(ardourCopyBytes([kick, oh], outputDir: dir), 300)
+    }
+
+    func testCopyIntoArdourMediaReturnsTheCopies() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let kick = dir.appendingPathComponent("Kick.wav")
+        try writeFile(kick, bytes: 100)
+
+        let copies = try copyIntoArdourMedia([kick], outputDir: dir)
+
+        XCTAssertEqual(copies, [ardourMediaDir(dir).appendingPathComponent("Kick.wav")])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: kick.path), "original kept")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copies[0].path))
+    }
+
+    // Ardour refuses to open a session whose interchange folder holds another name.
+    func testCopyIntoArdourMediaRefusesAForeignInterchangeFolder() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let kick = dir.appendingPathComponent("Kick.wav")
+        try writeFile(kick, bytes: 100)
+        try FileManager.default.createDirectory(
+            at: dir.appendingPathComponent("interchange/OldName"), withIntermediateDirectories: true)
+
+        XCTAssertThrowsError(try copyIntoArdourMedia([kick], outputDir: dir))
+    }
+
+    // Identical copies of the current files are expected; anything else is in the way.
+    func testArdourMediaConflictsListWhatIsInTheWay() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let kick = dir.appendingPathComponent("Kick.wav")
+        let oh = dir.appendingPathComponent("OH.wav")
+        try writeFile(kick, bytes: 100)
+        try writeFile(oh, bytes: 300)
+        _ = try copyIntoArdourMedia([kick, oh], outputDir: dir)
+        XCTAssertEqual(ardourMediaConflicts([kick, oh], outputDir: dir), [], "own copies")
+
+        let media = ardourMediaDir(dir)
+        let foreign = dir.appendingPathComponent("interchange/OldName")
+        try FileManager.default.createDirectory(at: foreign, withIntermediateDirectories: true)
+        try writeFile(media.appendingPathComponent("Take1.wav"), bytes: 10)
+        try writeFile(media.appendingPathComponent("OH.wav"), bytes: 20)
+
+        let names = Set(ardourMediaConflicts([kick, oh], outputDir: dir).map(\.lastPathComponent))
+        XCTAssertEqual(names, ["OldName", "Take1.wav", "OH.wav"])
+    }
+
+    func testRemoveArdourConflictsThenCopy() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let kick = dir.appendingPathComponent("Kick.wav")
+        try writeFile(kick, bytes: 100)
+        try FileManager.default.createDirectory(
+            at: dir.appendingPathComponent("interchange/OldName"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: ardourMediaDir(dir), withIntermediateDirectories: true)
+        try writeFile(ardourMediaDir(dir).appendingPathComponent("Kick.wav"), bytes: 5)
+
+        XCTAssertThrowsError(try copyIntoArdourMedia([kick], outputDir: dir), "stale copy refused")
+
+        try removeArdourConflicts([kick], outputDir: dir)
+        XCTAssertEqual(ardourMediaConflicts([kick], outputDir: dir), [])
+        let copies = try copyIntoArdourMedia([kick], outputDir: dir)
+        XCTAssertEqual(fileSizeOf(copies[0]), 100)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: kick.path), "original kept")
+    }
+
+    private func fileSizeOf(_ url: URL) -> UInt64? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? UInt64
+    }
+
+    // Files in the session's media folder are found by name, so the session can move.
+    func testArdourReferencesMediaFolderFilesByName() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let copied = ardourMediaDir(dir).appendingPathComponent("OH.wav")
+        let url = try generateArdourSession(wavs: [(copied, 2)], duration: 1, sampleRate: 48000,
+                                            markers: [], outputDir: dir)
+        let content = try String(contentsOf: url)
+
+        XCTAssertTrue(content.contains("<Source name=\"OH.wav\""))
+        XCTAssertFalse(content.contains(copied.path))
+    }
+
     // MARK: - Audacity LOF
 
     func testLOFReferencesWavPaths() throws {

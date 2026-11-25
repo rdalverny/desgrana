@@ -367,8 +367,54 @@ public func desgrana_session_split(
     }
 }
 
+/// Bytes an Ardour export would copy into the session's media folder: 0 before any
+/// split, or once copied.
+@_cdecl("desgrana_session_ardour_copy_bytes")
+public func desgrana_session_ardour_copy_bytes(_ handle: UnsafeMutableRawPointer) -> Int64 {
+    let box = unbox(handle)
+    guard let result = box.lastResult, let dir = box.lastOutputDir else {
+        return 0
+    }
+
+    return Int64(ardourCopyBytes(result.outputs.map(\.url), outputDir: dir))
+}
+
+/// Items in the way of an Ardour export (another session's folder, files that are
+/// not copies of the last split): 0 before any split.
+@_cdecl("desgrana_session_ardour_conflicts")
+public func desgrana_session_ardour_conflicts(_ handle: UnsafeMutableRawPointer) -> Int32 {
+    let box = unbox(handle)
+    guard let result = box.lastResult, let dir = box.lastOutputDir else {
+        return 0
+    }
+
+    return Int32(ardourMediaConflicts(result.outputs.map(\.url), outputDir: dir).count)
+}
+
+/// Deletes those items. Only on the user's confirmation. Returns -1 on error.
+@_cdecl("desgrana_session_remove_ardour_conflicts")
+public func desgrana_session_remove_ardour_conflicts(
+    _ handle: UnsafeMutableRawPointer,
+    _ errBuf: UnsafeMutablePointer<CChar>?,
+    _ errLen: Int32
+) -> Int32 {
+    let box = unbox(handle)
+    guard let result = box.lastResult, let dir = box.lastOutputDir else {
+        return 0
+    }
+
+    do {
+        try removeArdourConflicts(result.outputs.map(\.url), outputDir: dir)
+        return 0
+    } catch {
+        cStringCopy("\(error)", into: errBuf, maxLen: Int(errLen))
+        return -1
+    }
+}
+
 /// Generates a DAW session for the files of the last split, with the snap's track
-/// colors and the SE_LOG markers. Returns -1 before any split or on error.
+/// colors and the SE_LOG markers. For Ardour, first copies the files into the
+/// session's media folder. Returns -1 before any split or on error.
 @_cdecl("desgrana_session_export_daw")
 public func desgrana_session_export_daw(
     _ handle: UnsafeMutableRawPointer,
@@ -412,7 +458,9 @@ public func desgrana_session_export_daw(
             generated = try generateRPP(wavs: wavs, duration: duration, sampleRate: sampleRate,
                                         markers: markers, outputDir: dir, colors: colors)
         case .ardour:
-            generated = try generateArdourSession(wavs: wavs, duration: duration, sampleRate: sampleRate,
+            let copies = try copyIntoArdourMedia(wavs.map(\.url), outputDir: dir)
+            let media = zip(copies, wavs).map { (url: $0, channels: $1.channels) }
+            generated = try generateArdourSession(wavs: media, duration: duration, sampleRate: sampleRate,
                                                   markers: markers, outputDir: dir, colors: colors)
         case .audacity:
             generated = try generateAudacityLOF(wavs: wavs, duration: duration, sampleRate: sampleRate,
