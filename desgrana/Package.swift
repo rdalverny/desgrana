@@ -9,7 +9,7 @@ let package = Package(
         // macOS app, which must not be affected). The dynamic bridge library is
         // consumed by the Qt GUI on Linux/Windows only; macOS never builds it.
         .executable(name: "desgrana", targets: ["desgrana"]),
-        .library(name: "DesgranaBridge", type: .dynamic, targets: ["DesgranaBridgeC"]),
+        .library(name: "DesgranaBridge", type: .dynamic, targets: ["DesgranaBridgeC"])
     ],
     targets: [
         // C shim: dr_wav.h (single-header WAV library, public domain). Test-only reference decoder.

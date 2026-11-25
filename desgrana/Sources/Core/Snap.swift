@@ -36,13 +36,15 @@ private enum SnapKey {
 private enum WingPalette {
     static let unset = 1
 
+    // swiftlint:disable colon
     static let colors: [Int: TrackColor] = [
         2:  rgb(0x0380FF), 3:  rgb(0x5C32FE), 4:  rgb(0x00CDD2), 5:  rgb(0x01B23E),
         6:  rgb(0x97CC00), 7:  rgb(0xF2DE01), 8:  rgb(0xC06A1F), 9:  rgb(0xDE1F40),
         10: rgb(0xFF7A79), 11: rgb(0xFF34F7), 12: rgb(0xA534FE), 13: rgb(0xFDB91A),
         14: rgb(0x26C4FF), 15: rgb(0xFF5A30), 16: rgb(0x33E6A5), 17: rgb(0x707070),
-        18: rgb(0xE0E0E0),
+        18: rgb(0xE0E0E0)
     ]
+    // swiftlint:enable colon
 
     /// Color for a raw `col` value; nil when absent, unset or outside the palette.
     static func color(_ raw: Any?) -> TrackColor? {
