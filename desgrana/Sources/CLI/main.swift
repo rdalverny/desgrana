@@ -57,7 +57,7 @@ struct CLIArgs {
                 for pairStr in args[i].split(separator: ",") {
                     let parts = pairStr.split(separator: ":")
                     guard parts.count == 2, let l = Int(parts[0]), let r = Int(parts[1]), l > 0, r > 0 else {
-                        DesgranaCLI.fatal("--stereo: invalid pair '\(pairStr)' — expected format 'L:R', e.g. 1:2")
+                        DesgranaCLI.fatal("--stereo: invalid pair '\(pairStr)' - expected format 'L:R', e.g. 1:2")
                     }
                     stereoPairs.append(StereoPair(left: l, right: r))
                 }
@@ -143,7 +143,7 @@ struct DesgranaCLI {
         let baseName = isFileInput ? inputURL.deletingPathExtension().lastPathComponent
                                    : inputURL.lastPathComponent
 
-        // Load via Core's Session — same orchestration (takes, SE_LOG, snap, pair derivation)
+        // Load via Core's Session - same orchestration (takes, SE_LOG, snap, pair derivation)
         // as the macOS app and the Qt bridge.
         var session: Session
         let sessionDir: URL
@@ -155,7 +155,7 @@ struct DesgranaCLI {
             fatal("No WAV take files found in: \(inputURL.path)", exitCode: 2)
         case .ambiguous(let files):
             fatal("""
-                Multiple WAV files in this folder — can't tell which to extract. \
+                Multiple WAV files in this folder - can't tell which to extract. \
                 Pass a single .wav file, or a Behringer session folder with numbered takes. \
                 Found: \(files.map { $0.lastPathComponent }.joined(separator: ", "))
                 """, exitCode: 2)
@@ -176,7 +176,7 @@ struct DesgranaCLI {
         }
         if let snap = session.snapInfo, !cliArgs.json {
             let src = cliArgs.snapURL != nil ? (session.snapName ?? "") : "\(session.snapName ?? "") (auto)"
-            print("Snap: \(src) — \(snap.channelNames.count) named channels, \(snap.hwStereoPairs.count) hardware stereo pairs")
+            print("Snap: \(src) - \(snap.channelNames.count) named channels, \(snap.hwStereoPairs.count) hardware stereo pairs")
         }
 
         // Stereo pairs: --stereo (manual override) > snap-derived (hardware + L/R names) > all mono.
@@ -400,9 +400,9 @@ struct DesgranaCLI {
         let sr = Double(info.sampleRate)
 
         if n < expected {
-            print("  Takes found  : \(n)/\(expected) — \(expected - n) missing")
+            print("  Takes found  : \(n)/\(expected) - \(expected - n) missing")
         } else {
-            print("  Takes found  : \(n)/\(expected) — complete")
+            print("  Takes found  : \(n)/\(expected) - complete")
         }
 
         let foundNames = Set(found.map { $0.deletingPathExtension().lastPathComponent.lowercased() })
@@ -443,7 +443,7 @@ struct DesgranaCLI {
 
     static func printUsage() {
         let usage = """
-        desgrana — Extract channels from Behringer Wing/X-Live multichannel WAV sessions into mono files.
+        desgrana - Extract channels from Behringer Wing/X-Live multichannel WAV sessions into mono files.
 
         USAGE:
             desgrana <session-dir> [options]
@@ -476,7 +476,7 @@ struct DesgranaCLI {
 
         The session directory should contain:
             SE_LOG.BIN          Session metadata (markers, channel count, etc.)
-            MyShow.snap         Wing snapshot (optional — stereo pairs + channel names)
+            MyShow.snap         Wing snapshot (optional - stereo pairs + channel names)
             MyShow.scn          X32 scene file (alternative to .snap)
             00000001.wav        First WAV take (multichannel, 32-bit PCM)
             00000002.wav        Second WAV take (if recording exceeded 4GB)

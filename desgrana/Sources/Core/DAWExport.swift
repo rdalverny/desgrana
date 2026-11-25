@@ -16,7 +16,7 @@ func rppQuote(_ s: String) -> String {
 }
 
 /// Generates a Reaper .rpp session file referencing the given WAV files.
-/// Note: verify MARKER line syntax against a real .rpp saved by Reaper before shipping —
+/// Note: verify MARKER line syntax against a real .rpp saved by Reaper before shipping -
 /// the structure below matches Reaper 6+ community docs but minor version differences exist.
 /// Track color encodings of the DAW session formats.
 private extension TrackColor {

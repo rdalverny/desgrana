@@ -34,7 +34,7 @@ struct OutputRow: Identifiable {
 
 @MainActor
 class SplitViewModel: ObservableObject {
-    /// The loaded recording session — single source of truth for all domain state.
+    /// The loaded recording session - single source of truth for all domain state.
     /// Parsing, stereo-pair derivation and progress offsets live in `Session` (Core),
     /// shared verbatim with the C bridge (Qt). This view model only adds UI/platform
     /// concerns: the state machine, preference persistence, and the split task.
@@ -173,7 +173,7 @@ class SplitViewModel: ObservableObject {
 
     /// Applies a progress tick only while a split is still running. Progress callbacks hop
     /// to the main actor as independent tasks, so a late tick can otherwise land after the
-    /// final `.done`/`.error` and revert the UI to `.splitting` — guard against that here.
+    /// final `.done`/`.error` and revert the UI to `.splitting` - guard against that here.
     private func applyProgress(take: Int, totalTakes: Int, fraction: Double) {
         guard case .splitting = state else { return }
         state = .splitting(take: take, totalTakes: totalTakes, fraction: fraction)

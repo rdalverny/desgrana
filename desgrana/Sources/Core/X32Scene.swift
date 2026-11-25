@@ -10,8 +10,8 @@ import Foundation
 // Comments start with #. Paths are zero-padded (/ch/01/, not /ch/1/).
 //
 // Relevant fields extracted here:
-//   /ch/XX/config/name "Name"    — strip label (XX = 01..32)
-//   /show/name "Scene Name"      — optional scene name
+//   /ch/XX/config/name "Name"    - strip label (XX = 01..32)
+//   /show/name "Scene Name"      - optional scene name
 
 public enum X32SceneError: Error, CustomStringConvertible {
     case cannotRead(String)

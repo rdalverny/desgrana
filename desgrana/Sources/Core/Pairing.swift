@@ -109,6 +109,6 @@ public func validateStereoPairs(
     channelCount: Int
 ) -> (active: [StereoPair], paired: Set<Int>) {
     acceptStereoPairs(pairs, channelCount: channelCount) { pair, reason in
-        fputs("Warning: stereo pair \(pair.left):\(pair.right) skipped — \(reason)\n", stderr)
+        fputs("Warning: stereo pair \(pair.left):\(pair.right) skipped - \(reason)\n", stderr)
     }
 }

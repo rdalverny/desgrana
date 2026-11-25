@@ -14,11 +14,11 @@ extern "C" {
  * Probe a session directory: reads SE_LOG and the first .snap file found.
  * Fills out_channels (0 if unknown), out_duration_sec, and scene_name_buf.
  *
- * Snap stereo pairs (all nullable — pass NULL/0 to skip):
+ * Snap stereo pairs (all nullable - pass NULL/0 to skip):
  *   out_pair_lefts / out_pair_rights: caller-allocated int32 arrays, capacity = pair_capacity.
  *   out_pair_count: receives the number of pairs written.
  *
- * Snap channel names (all nullable — pass NULL/0 to skip):
+ * Snap channel names (all nullable - pass NULL/0 to skip):
  *   out_ch_keys: caller-allocated int32 array of 1-based channel numbers.
  *   out_ch_names: flat buffer; each slot is DESGRANA_CH_NAME_MAX bytes, null-terminated.
  *   out_ch_count: receives the number of entries written.
@@ -41,8 +41,8 @@ int32_t desgrana_probe(
     int32_t    *out_ch_count,     /* nullable */
     char       *err_buf,          /* nullable */
     int32_t     err_len,
-    int32_t    *out_snap_found,   /* nullable — 1 if a snap was loaded, 0 otherwise */
-    char       *suggested_snap_buf, /* nullable — snapshot found near the session, "" if none */
+    int32_t    *out_snap_found,   /* nullable - 1 if a snap was loaded, 0 otherwise */
+    char       *suggested_snap_buf, /* nullable - snapshot found near the session, "" if none */
     int32_t     suggested_snap_len
 );
 
@@ -134,7 +134,7 @@ void desgrana_update_defaults(
 
 /**
  * Fetch the remote version feed and report the result via callback.
- * Designed to be called from a background thread — blocks until the HTTP
+ * Designed to be called from a background thread - blocks until the HTTP
  * response arrives (or the request fails).
  *
  * callback is invoked exactly once:
@@ -175,7 +175,7 @@ typedef enum {
  */
 int32_t desgrana_export_daw_session(
     const char *output_dir,
-    const char *session_dir,        /* nullable — for SE_LOG markers */
+    const char *session_dir,        /* nullable - for SE_LOG markers */
     int32_t     daw_kind,           /* desgrana_daw_kind */
     double      duration_sec,
     char       *out_session_path,   /* nullable */

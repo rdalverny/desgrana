@@ -159,8 +159,8 @@ CASES: list = [
         },
     ),
     # case09: non-ASCII channel names (accents + œ ligature). Exercises the
-    # Unicode string paths — snap JSON parsing, output filenames, iXML track
-    # names — that ASCII fixtures never reach (Foundation has ASCII fast paths).
+    # Unicode string paths - snap JSON parsing, output filenames, iXML track
+    # names - that ASCII fixtures never reach (Foundation has ASCII fast paths).
     TestCase(
         name="case09_nonascii",
         num_channels=4,

@@ -8,10 +8,10 @@ import Foundation
 // pro field recorders and DAWs expect; a split tool should carry it through.
 // When the source take already has a `bext`, its real provenance is preserved
 // (timecode, origination date/time, originator). When it does not (the Behringer
-// path writes none — only a JUNK pad), we do NOT fabricate a timecode: the time
+// path writes none - only a JUNK pad), we do NOT fabricate a timecode: the time
 // fields stay empty, which is the bext convention for "unknown". Either way the
 // chunk records that Desgrana processed the file via a CodingHistory line.
-// Metadata only — the audio `data` chunk is never touched.
+// Metadata only - the audio `data` chunk is never touched.
 
 /// bext fixed-field offsets within the chunk payload.
 private enum Bext {

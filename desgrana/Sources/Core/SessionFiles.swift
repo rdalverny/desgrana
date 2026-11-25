@@ -79,7 +79,7 @@ public func findWavTakes(in dir: URL) -> [URL] {
 public enum SessionTakes: Equatable {
     case ok([URL])          // ready to split (hex takes, a single file, or a single WAV in a dir)
     case empty              // no WAV at all
-    case ambiguous([URL])   // 2+ non-hex WAVs in a directory — refuse, can't guess intent
+    case ambiguous([URL])   // 2+ non-hex WAVs in a directory - refuse, can't guess intent
 }
 
 /// Resolve a dropped/passed input (a folder or a WAV file) into the takes to split.

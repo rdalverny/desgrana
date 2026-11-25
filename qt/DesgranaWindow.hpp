@@ -63,7 +63,7 @@ private:
     void applyDynamicStyles();
     void changeEvent(QEvent *e) override;
 
-    // State machine (pages shown/hidden directly — QStackedWidget always sizes to
+    // State machine (pages shown/hidden directly - QStackedWidget always sizes to
     // the largest page and cannot shrink when switching to a smaller one)
     int m_currentPage = -1;
 

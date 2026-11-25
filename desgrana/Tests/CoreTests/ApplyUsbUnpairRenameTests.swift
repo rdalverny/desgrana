@@ -5,7 +5,7 @@ import XCTest
 
 final class ApplyUsbUnpairRenameTests: XCTestCase {
 
-    // No USB pairs — names unchanged.
+    // No USB pairs - names unchanged.
     func testNoUsbPairs() {
         let names = applyUsbUnpairRename(
             names: [1: "Kick", 2: "Snare"],
@@ -15,7 +15,7 @@ final class ApplyUsbUnpairRenameTests: XCTestCase {
         XCTAssertEqual(names, [1: "Kick", 2: "Snare"])
     }
 
-    // USB pair still active — names unchanged.
+    // USB pair still active - names unchanged.
     func testUsbPairStillActive() {
         let usb = StereoPair(left: 1, right: 2)
         let names = applyUsbUnpairRename(
@@ -27,7 +27,7 @@ final class ApplyUsbUnpairRenameTests: XCTestCase {
         XCTAssertNil(names[2])
     }
 
-    // USB pair unlinked — both tracks get _L/_R suffix.
+    // USB pair unlinked - both tracks get _L/_R suffix.
     func testUsbPairUnlinkedRenamesBothTracks() {
         let names = applyUsbUnpairRename(
             names: [1: "BD"],

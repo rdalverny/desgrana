@@ -17,7 +17,7 @@ import Foundation
 //  24      4       Total length in samples
 //  28      1024    Take sizes: 256 × uint32
 //  1052    400     Marker positions: 100 × uint32 (in samples)
-//  1553    16      Session name (ASCII, null-terminated) — Wing layout
+//  1553    16      Session name (ASCII, null-terminated) - Wing layout
 //  ...     ...     Zero-padded to 2047
 
 public struct SessionInfo {

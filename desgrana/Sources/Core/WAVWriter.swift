@@ -6,7 +6,7 @@ import Foundation
 //
 // Writes a WAV output ourselves (instead of delegating the header to dr_wav /
 // ExtAudioFile) so that metadata chunks (bext, iXML, cue) land BEFORE the `data`
-// chunk, with zero post-hoc rewrite. The audio payload is appended verbatim — this
+// chunk, with zero post-hoc rewrite. The audio payload is appended verbatim - this
 // writer never converts samples, it only frames raw little-endian bytes.
 //
 // RF64 (>4 GB) is handled with the standard reservation technique: a 28-byte `JUNK`

@@ -190,7 +190,7 @@ DesgranaWindow::DesgranaWindow(QWidget *parent) : QWidget(parent) {
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
     root->setMenuBar(buildMenuBar());
-    // Pages added directly — hidden widgets are excluded from QVBoxLayout's
+    // Pages added directly - hidden widgets are excluded from QVBoxLayout's
     // sizeHint, so the window resizes to the visible page only.
     root->addWidget(m_idlePage);
     root->addWidget(m_readyPage);
@@ -293,7 +293,7 @@ void DesgranaWindow::buildIdlePage() {
     layout->setContentsMargins(20, 16, 20, 16);
     layout->setSpacing(0);
     layout->addWidget(m_dropZoneFrame);
-    // No addStretch() — idle page must stay compact for dynamic window sizing.
+    // No addStretch() - idle page must stay compact for dynamic window sizing.
 }
 
 void DesgranaWindow::buildReadyPage() {
@@ -323,7 +323,7 @@ void DesgranaWindow::buildReadyPage() {
     topRow->addSpacing(8);
     topRow->addWidget(resetBtn);
 
-    // Snap hint — shown when no snap was found at session load
+    // Snap hint - shown when no snap was found at session load
     m_snapHintLabel = new QLabel(
         "No snapshot \xe2\x80\x94 channel names will be numbered. "
         "Drop a .snap file anywhere to add one.");
@@ -371,14 +371,14 @@ void DesgranaWindow::buildReadyPage() {
     }
     warningLabel->setWordWrap(true);
 
-    // Channel list — plain QScrollArea so row widgets get real Enter/Leave events.
+    // Channel list - plain QScrollArea so row widgets get real Enter/Leave events.
     m_channelContainer = nullptr;
     m_channelScroll = new QScrollArea;
     m_channelScroll->setWidgetResizable(true);
     m_channelScroll->setFrameShape(QFrame::NoFrame);
     m_channelScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-    // Output folder — full-width editable path
+    // Output folder - full-width editable path
     auto *outputSep = new QFrame;
     outputSep->setFixedHeight(16);
 
@@ -925,7 +925,7 @@ void DesgranaWindow::onSplitError(const QString &msg) {
 // ---------------------------------------------------------------------------
 
 void DesgranaWindow::populateChannelList() {
-    // Replace the scroll area's widget — QScrollArea deletes the old one.
+    // Replace the scroll area's widget - QScrollArea deletes the old one.
     m_rowWidgets.clear();
     m_badgeLabels.clear();
     m_chnumLabels.clear();
@@ -984,7 +984,7 @@ void DesgranaWindow::populateChannelList() {
 
             // Shift badge/chNum down so their baseline matches the name label's.
             // The offset is the difference in ascents between the two fonts,
-            // computed from actual font metrics — stable across DPI and font configs.
+            // computed from actual font metrics - stable across DPI and font configs.
             const int ascentDiff = QFontMetrics(name->font()).ascent()
                                  - QFontMetrics(mono).ascent();
             if (ascentDiff > 0) {
@@ -1145,7 +1145,7 @@ void DesgranaWindow::checkForUpdate() {
     // launch during a slow request won't trigger a duplicate check.
     Prefs::setLastUpdateCheck(QDateTime::currentSecsSinceEpoch());
 
-    // desgrana_check_update blocks until the HTTP response arrives — run it
+    // desgrana_check_update blocks until the HTTP response arrives - run it
     // on a background thread and marshal the result back to the main thread.
     QThread *thread = QThread::create([this]() {
         desgrana_check_update(

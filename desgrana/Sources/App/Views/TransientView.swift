@@ -16,7 +16,7 @@ struct TransientView: View {
                         .progressViewStyle(.linear)
                         .frame(width: 280)
                     if total > 0 {
-                        Text("Take \(take)/\(total) — \(Int(fraction * 100)) %")
+                        Text("Take \(take)/\(total) - \(Int(fraction * 100)) %")
                             .font(.body.monospacedDigit())
                             .foregroundStyle(.secondary)
                     } else {

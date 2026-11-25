@@ -8,7 +8,7 @@ import Foundation
 /// (stereo pairs, channel names, progress offsets) that the frontends need.
 ///
 /// This is the single source of truth shared by the SwiftUI ViewModel and the
-/// C bridge (Qt). It holds no UI, persistence, or platform state — only domain
+/// C bridge (Qt). It holds no UI, persistence, or platform state - only domain
 /// data and value-type logic, so it stays testable in isolation and identical
 /// across frontends.
 public struct Session {
@@ -58,7 +58,7 @@ public struct Session {
     public enum Loaded {
         case ok(Session, dir: URL)
         case empty                    // no WAV takes found
-        case ambiguous([URL])         // 2+ unrelated WAVs in a folder — caller must refuse
+        case ambiguous([URL])         // 2+ unrelated WAVs in a folder - caller must refuse
     }
 
     /// Resolves a dropped/passed input (a session folder, a single WAV, or a folder
@@ -146,7 +146,7 @@ public struct Session {
     /// Pairs derived from the snap.
     /// Hardware pairs come from the snap's explicit routing and take precedence.
     /// Remaining pairs are detected from L/R channel names; a track with no name stays mono.
-    /// clink is ignored — it reflects live console state, not recording intent.
+    /// clink is ignored - it reflects live console state, not recording intent.
     public var snapDerivedPairs: [StereoPair] {
         let numCh = channelCount
         guard numCh > 0 else { return [] }

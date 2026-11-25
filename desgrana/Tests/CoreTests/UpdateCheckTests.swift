@@ -22,7 +22,7 @@ final class UpdateCheckTests: XCTestCase {
     // MARK: - Numeric vs lexicographic
 
     func testNumericComparisonMinorTwoDigits() {
-        // "1.10.0" > "1.9.0" — fails with lexicographic comparison
+        // "1.10.0" > "1.9.0" - fails with lexicographic comparison
         XCTAssertTrue(isNewerVersion("1.10.0", than: "1.9.0"))
     }
 
@@ -61,7 +61,7 @@ final class UpdateCheckTests: XCTestCase {
     }
 
     func testUpdateDueAtExactBoundary() {
-        // exactly 30 days ago — boundary counts as due (>= comparison)
+        // exactly 30 days ago - boundary counts as due (>= comparison)
         let exactly = Int64(Date().timeIntervalSince1970) - 30 * 86_400
         XCTAssertTrue(isUpdateDue(lastCheckEpoch: exactly, intervalDays: 30))
     }

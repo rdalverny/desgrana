@@ -36,7 +36,7 @@ set(SWIFT_RUNTIME_DIR "/usr/lib/swift/linux"
 set(DESGRANA_INSTALL_RPATH "/usr/lib/desgrana"
     CACHE PATH "RPATH embedded in the installed desgrana-gui binary")
 
-# Same target name on every OS — it already matches the installed binary
+# Same target name on every OS - it already matches the installed binary
 # (desgrana-gui / desgrana-gui.exe), so packaging no longer renames it.
 set(GUI_TARGET desgrana-gui)
 

@@ -336,7 +336,7 @@ private func collectUsbPairs(sorted: [Int], routes: [Int: ChannelRoute]) -> [Ste
 
 /// Collects channel names keyed by WAV track number.
 /// Primary source: ae_data.ch.N.name. Fallback: ae_data.io.in.[grp][in].name.
-/// Right sides of USB stereo pairs are skipped — no Wing channel strip maps to them.
+/// Right sides of USB stereo pairs are skipped - no Wing channel strip maps to them.
 private func collectNames(
     sorted: [Int],
     routes: [Int: ChannelRoute],

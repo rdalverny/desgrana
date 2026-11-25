@@ -5,7 +5,7 @@ import Foundation
 // MARK: - iXML track names
 //
 // Field recorders (Sound Devices, Zoom F-series, Tascam) embed an `iXML` chunk in the WAV
-// with a `<BWFXML><TRACK_LIST>` carrying a `<NAME>` per channel — the in-file analogue of
+// with a `<BWFXML><TRACK_LIST>` carrying a `<NAME>` per channel - the in-file analogue of
 // the Wing `.snap`. Used by the "other recorder" fallback to name tracks instead of
 // numbering them; existing L/R-suffix pairing then applies on top.
 //
@@ -13,7 +13,7 @@ import Foundation
 // Linux (not in the Qt link / .deb), and would drag libxml2 into the build for a tiny
 // feature. The iXML TRACK_LIST is a flat, known structure, so targeted extraction is fine.
 // Known limits (low risk for real recorders): numeric entities (`&#nnn;`), CDATA and
-// non-UTF8 encodings are not handled — extend `decodeXMLEntities` / the byte decode if a
+// non-UTF8 encodings are not handled - extend `decodeXMLEntities` / the byte decode if a
 // real-world file needs it.
 
 private func ixmlRegex(_ pattern: String) -> NSRegularExpression? {
@@ -98,7 +98,7 @@ func ixmlTrackNames(fromXML xml: String) -> [Int: String] {
 //
 // Mirror of the reader above: embeds an `iXML` chunk carrying per-channel track
 // names into each output WAV, so the names survive a file rename and round-trip
-// back through `parseIXMLTrackNames`. Metadata-only — the audio `data` chunk is
+// back through `parseIXMLTrackNames`. Metadata-only - the audio `data` chunk is
 // never touched (see RIFFWrite.swift).
 
 /// Escapes the five XML predefined entities for safe inclusion in element text.

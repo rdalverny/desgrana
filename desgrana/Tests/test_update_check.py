@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """
 Smoke-test for the version update endpoint.
-Requires network access — not part of the default test suite.
+Requires network access - not part of the default test suite.
 Run via: make test-update-check
 
 Tests:

@@ -81,7 +81,7 @@ public func demuxMono(
             }
         }
 
-    default: // int24 or other — byte-by-byte
+    default: // int24 or other - byte-by-byte
         let frameStride = numChannels * bytesPerSample
         var acc: UInt8 = 0
         for f in 0..<frames {

@@ -8,7 +8,7 @@ import AudioToolbox
 #endif
 
 // Cross-check: a file written by our WAVWriter must be decoded by dr_wav exactly
-// like the equivalent file written by dr_wav itself — same format fields and the
+// like the equivalent file written by dr_wav itself - same format fields and the
 // same raw `data` bytes. This is the parallel comparison before wiring WAVWriter
 // into the splitters.
 final class WAVWriterCompareTests: XCTestCase {

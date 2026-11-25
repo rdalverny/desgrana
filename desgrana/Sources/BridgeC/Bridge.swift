@@ -280,7 +280,7 @@ public func desgrana_update_defaults(
 }
 
 /// Fetches the remote version feed and reports the result via `callback`.
-/// Designed to be called from a background thread — blocks until the HTTP
+/// Designed to be called from a background thread - blocks until the HTTP
 /// response is received (or times out / errors).
 ///
 /// `callback` is invoked exactly once:
