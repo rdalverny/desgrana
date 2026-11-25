@@ -159,6 +159,28 @@ final class SplitSessionTests: XCTestCase {
         XCTAssertEqual(left.filter { $0.hasSuffix(".wav") }, [])
     }
 
+    // An output that cannot be created names the file and keeps the system's reason.
+    func testUncreatableOutputKeepsSystemReason() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let input = dir.appendingPathComponent("00000001.wav")
+        try writeStereoWAV(to: input)
+        let outputDir = dir.appendingPathComponent("out")
+        try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: outputDir.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: outputDir.path) }
+
+        XCTAssertThrowsError(try splitSession(
+            sessionDir: dir, outputDir: outputDir, channelNames: [1: "Kick"],
+            useShortFilenames: true, takes: [input]
+        )) { error in
+            let message = "\(error)"
+            XCTAssertTrue(message.contains("Kick.wav"), message)
+            XCTAssertTrue(message.contains(String(cString: strerror(EACCES))), message)
+        }
+    }
+
     // A file size limit makes writes fail with EFBIG, as a full disk fails with ENOSPC:
     // the error must name the file and keep the system's reason.
     func testWriteFailureKeepsSystemReason() throws {

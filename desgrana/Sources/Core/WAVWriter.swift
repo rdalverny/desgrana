@@ -39,10 +39,6 @@ public struct WAVFormat {
     var blockAlign: Int { channels * bitsPerSample / 8 }
 }
 
-public enum WAVWriterError: Error {
-    case cannotCreate(URL)
-}
-
 public final class WAVWriter {
     private let fh: FileHandle
     private let format: WAVFormat
@@ -102,11 +98,9 @@ public final class WAVWriter {
         dataSizeOffset = UInt64(h.count)
         h.appendLE(UInt32(0))                            // data size patched at finalize
 
-        guard FileManager.default.createFile(atPath: url.path, contents: nil),
-              let handle = try? FileHandle(forWritingTo: url) else {
-            throw WAVWriterError.cannotCreate(url)
-        }
-        fh = handle
+        // Throwing calls, unlike FileManager.createFile, keep the system's reason.
+        try Data().write(to: url)
+        fh = try FileHandle(forWritingTo: url)
         try fh.write(contentsOf: h)
     }
 

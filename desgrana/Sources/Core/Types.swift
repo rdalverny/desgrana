@@ -94,7 +94,7 @@ public struct SplitResult {
 public enum SplitError: Error, CustomStringConvertible {
     case noWavFiles
     case cannotOpenInput(String)           // file path (embed status in string if relevant)
-    case cannotCreateOutput(String)        // file path
+    case cannotCreateOutput(file: String, reason: String)
     case writeError(file: String, reason: String)
     case channelMismatch(expected: Int, got: Int, file: String)
     case formatMismatch(file: String)
@@ -105,8 +105,8 @@ public enum SplitError: Error, CustomStringConvertible {
             return "No WAV take files found in session directory"
         case .cannotOpenInput(let f):
             return "Cannot open input '\(f)'"
-        case .cannotCreateOutput(let f):
-            return "Cannot create output '\(f)'"
+        case .cannotCreateOutput(let f, let reason):
+            return "Cannot create '\(f)': \(reason)"
         case .writeError(let f, let reason):
             return "Cannot write '\(f)': \(reason)"
         case .channelMismatch(let exp, let got, let f):

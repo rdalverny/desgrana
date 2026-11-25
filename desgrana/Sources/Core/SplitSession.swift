@@ -21,7 +21,12 @@ private struct Track {
 /// Opens the track's file and writes the zero frames it skipped. Zeros stand for them
 /// exactly: a block with any non-zero byte (-0.0 included) opens the file.
 private func openTrack(_ track: Track, zeros: UnsafePointer<UInt8>, zerosCount: Int) throws -> WAVWriter {
-    let writer = try WAVWriter(url: track.spec.url, format: track.format, metadata: track.metadata)
+    let writer: WAVWriter
+    do {
+        writer = try WAVWriter(url: track.spec.url, format: track.format, metadata: track.metadata)
+    } catch {
+        throw SplitError.cannotCreateOutput(file: track.spec.url.lastPathComponent, reason: systemReason(error))
+    }
 
     var remaining = track.leadingFrames * UInt64(track.format.blockAlign)
     while remaining > 0 {
