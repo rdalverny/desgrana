@@ -40,6 +40,12 @@ let package = Package(
             dependencies: ["DesgranaCore"],
             path: "Tests/CoreTests"
         ),
+        // C bridge API, called from Swift as Qt would call it
+        .testTarget(
+            name: "DesgranaBridgeTests",
+            dependencies: ["DesgranaBridgeC", "DesgranaCore"],
+            path: "Tests/BridgeTests"
+        ),
         // Cross-checks WAVWriter output against the dr_wav reference writer/reader
         .testTarget(
             name: "DesgranaWriterTests",

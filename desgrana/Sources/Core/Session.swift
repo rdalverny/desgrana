@@ -124,9 +124,13 @@ public struct Session {
     }
 
     /// Parses a single `.snap`/`.scn` file into this session, clearing any manual edits.
-    /// Mirrors `SplitViewModel.loadSnap`.
-    public mutating func loadSnap(url: URL) {
-        guard let info = try? parseSnapOrScene(at: url) else { return }
+    /// Mirrors `SplitViewModel.loadSnap`. Returns false, leaving the session as is, when
+    /// the file does not parse.
+    @discardableResult
+    public mutating func loadSnap(url: URL) -> Bool {
+        guard let info = try? parseSnapOrScene(at: url) else {
+            return false
+        }
         snapInfo = info
         snapName = url.lastPathComponent
         suggestedSnapURL = nil
@@ -134,6 +138,7 @@ public struct Session {
         if let scene = info.sceneName, !scene.isEmpty {
             sessionName = scene
         }
+        return true
     }
 
     // MARK: Derivations

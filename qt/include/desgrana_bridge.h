@@ -184,6 +184,116 @@ int32_t desgrana_export_daw_session(
     int32_t     err_len
 );
 
+/* ---------------------------------------------------------------------------
+ * Session handle
+ *
+ * One opaque handle per loaded session. Pairing and naming rules stay in Core:
+ * the caller reads the track list back after each edit instead of keeping its own
+ * copy. Not thread-safe: do not edit a session while a split runs.
+ * ------------------------------------------------------------------------- */
+
+typedef struct desgrana_session desgrana_session;
+
+/** Whether desgrana_session_split also writes <output_dir>/<prefix>report.json. */
+typedef enum {
+    DESGRANA_REPORT_NONE = 0,
+    DESGRANA_REPORT_JSON = 1
+} desgrana_report;
+
+/**
+ * Load a session folder or a single WAV, with its SE_LOG and the snapshot found
+ * in the folder. Returns NULL on error (err_buf filled). Free with desgrana_session_close.
+ */
+desgrana_session *desgrana_session_open(
+    const char *path,
+    char       *err_buf,            /* nullable */
+    int32_t     err_len
+);
+
+/** Release a handle. NULL is ignored. */
+void desgrana_session_close(desgrana_session *session);
+
+/** Apply a .snap/.scn file, clearing manual pair edits. Returns -1 if it does not parse. */
+int32_t desgrana_session_load_snap(desgrana_session *session, const char *snap_path);
+
+/** Channel count: from SE_LOG, else from the first WAV header. */
+int32_t desgrana_session_channels(desgrana_session *session);
+
+/** Duration in seconds, 0 if unknown. */
+double desgrana_session_duration(desgrana_session *session);
+
+/** 1 if a snapshot is applied, 0 otherwise. */
+int32_t desgrana_session_has_snap(desgrana_session *session);
+
+/** Scene name, else the file name for a single WAV, else NONAME_<yyMMddHH>. */
+void desgrana_session_name(desgrana_session *session, char *buf, int32_t len);
+
+/** Snapshot found near the session but not applied, "" if none. */
+void desgrana_session_suggested_snap(desgrana_session *session, char *buf, int32_t len);
+
+/**
+ * Track list: stereo pairs and mono channels, ordered by first channel.
+ * desgrana_session_track fills one row: out_right is 0 for a mono track, label is
+ * the display name ("OH" for OH_L/OH_R, "" when unnamed). Returns -1 when index
+ * is out of range.
+ */
+int32_t desgrana_session_track_count(desgrana_session *session);
+int32_t desgrana_session_track(
+    desgrana_session *session,
+    int32_t  index,
+    int32_t *out_left,             /* nullable */
+    int32_t *out_right,            /* nullable */
+    char    *label_buf,            /* nullable */
+    int32_t  label_len
+);
+
+/**
+ * Unlink the pair whose left channel is `channel`, or link a mono channel with its
+ * free neighbor (next first, then previous).
+ */
+void desgrana_session_toggle_link(desgrana_session *session, int32_t channel);
+
+/**
+ * Split with the session's current pairs and names. Also writes the marker
+ * sidecars (.txt, .mid) when the session has markers.
+ *
+ * prefix: empty or NULL selects short file names (Kick.wav), otherwise
+ *   <prefix>chNN_<name>.wav.
+ * progress_cb, out_* and report: as in desgrana_split.
+ *
+ * Returns 0 on success, -1 on error (err_buf filled).
+ */
+int32_t desgrana_session_split(
+    desgrana_session *session,
+    const char    *output_path,
+    const char    *prefix,             /* nullable */
+    void         (*progress_cb)(int32_t take, int32_t total, double fraction, void *user_data),
+    void          *user_data,
+    int32_t       *out_silent_skipped, /* nullable */
+    int32_t       *out_kept_mono,      /* nullable */
+    int32_t       *out_kept_stereo,    /* nullable */
+    char          *err_buf,            /* nullable */
+    int32_t        err_len,
+    int32_t        report,             /* desgrana_report */
+    char          *out_report_path,    /* nullable */
+    int32_t        out_report_len
+);
+
+/**
+ * Generate a DAW session for the files written by the last desgrana_session_split,
+ * with the snapshot's track colors and the SE_LOG markers.
+ *
+ * Returns 0 on success, -1 before any split or on error (err_buf filled).
+ */
+int32_t desgrana_session_export_daw(
+    desgrana_session *session,
+    int32_t  daw_kind,                 /* desgrana_daw_kind */
+    char    *out_session_path,         /* nullable */
+    int32_t  out_path_len,
+    char    *err_buf,                  /* nullable */
+    int32_t  err_len
+);
+
 #ifdef __cplusplus
 }
 #endif
