@@ -235,6 +235,7 @@ class SplitViewModel: ObservableObject {
                     useShortFilenames: shortNames,
                     takes: capturedTakes,
                     markers: info?.markerSamples ?? [],
+                    isCancelled: { Task.isCancelled },
                     progress: { take, total, framesInTake in
                         let before = framesBeforeTake[take] ?? 0
                         let fraction = totalFrames > 0
@@ -305,13 +306,38 @@ class SplitViewModel: ObservableObject {
                 }
                 try? report.jsonString().write(to: reportURL, atomically: true, encoding: .utf8)
             } catch {
-                let msg = "\(error)"
+                // A cancelled extraction returns to the ready screen.
+                let next: SplitState = error is CancellationError ? .ready(sessionDir) : .error("\(error)")
                 await MainActor.run { [weak self] in
                     self?.cancelAnalysis()
-                    self?.state = .error(msg)
+                    self?.state = next
                 }
             }
         }
+    }
+
+    var isSplitting: Bool {
+        if case .splitting = state { return true }
+        return false
+    }
+
+    /// Stops a running extraction; it removes the files it wrote.
+    func cancelSplit() {
+        guard isSplitting else {
+            return
+        }
+
+        finishing?.cancel()
+    }
+
+    /// Before quitting: a running extraction is cancelled and its files removed first.
+    func cancelSplitAndWait() async {
+        guard isSplitting else {
+            return
+        }
+
+        finishing?.cancel()
+        await finishing?.value
     }
 
     /// Quits once the extraction's remaining work (analysis, report) is written: the

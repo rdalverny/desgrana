@@ -124,6 +124,9 @@ int32_t desgrana_session_link_partner(desgrana_session *session, int32_t channel
 /** Unlink the pair whose left channel is `channel`, or link a mono channel with its link partner. */
 void desgrana_session_toggle_link(desgrana_session *session, int32_t channel);
 
+/** Returned by desgrana_session_split when cancel_cb stopped it. */
+#define DESGRANA_SPLIT_CANCELLED (-2)
+
 /**
  * Split with the session's current pairs and names. Also writes the marker
  * sidecars (.txt, .mid) when the session has markers.
@@ -133,19 +136,25 @@ void desgrana_session_toggle_link(desgrana_session *session, int32_t channel);
  * progress_cb: called during the split with (current_take, total_takes, fraction,
  *   user_data). fraction is in [0, 1]; it is frame-accurate when SE_LOG.BIN is
  *   present, otherwise it advances per completed take. May be NULL.
+ * cancel_cb: called before each block of about 2 MB with user_data; a non-zero
+ *   return stops the split. May be NULL. Can be driven from another thread.
  * out_silent_skipped / out_kept_mono / out_kept_stereo: receive the number of silent
  *   tracks skipped and of mono and stereo files written.
  * report: DESGRANA_REPORT_JSON also writes <output_dir>/<prefix>report.json (formats,
  *   takes, extractions with provenance, markers, skipped tracks); out_report_path
  *   then receives its absolute path.
  *
- * Returns 0 on success, -1 on error (err_buf filled).
+ * A failed or cancelled split removes the files it wrote.
+ *
+ * Returns 0 on success, DESGRANA_SPLIT_CANCELLED when cancelled, -1 on error
+ * (err_buf filled).
  */
 int32_t desgrana_session_split(
     desgrana_session *session,
     const char    *output_path,
     const char    *prefix,             /* nullable */
     void         (*progress_cb)(int32_t take, int32_t total, double fraction, void *user_data),
+    int32_t      (*cancel_cb)(void *user_data),
     void          *user_data,
     int32_t       *out_silent_skipped, /* nullable */
     int32_t       *out_kept_mono,      /* nullable */

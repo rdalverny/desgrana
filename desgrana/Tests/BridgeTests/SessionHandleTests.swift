@@ -15,6 +15,7 @@ final class SessionHandleTests: XCTestCase {
     private let reportNone: Int32 = 0
     private let dawReaper: Int32 = 0
     private let dawArdour: Int32 = 1
+    private let splitCancelled: Int32 = -2
 
     private var outputDir: URL!
 
@@ -52,7 +53,7 @@ final class SessionHandleTests: XCTestCase {
     @discardableResult
     private func split(_ handle: UnsafeMutableRawPointer, prefix: String) -> Int32 {
         var err = [CChar](repeating: 0, count: Int(bufLen))
-        let rc = desgrana_session_split(handle, outputDir.path, prefix, nil, nil,
+        let rc = desgrana_session_split(handle, outputDir.path, prefix, nil, nil, nil,
                                         nil, nil, nil, &err, bufLen, reportNone, nil, 0)
         XCTAssertEqual(rc, 0, String(cString: err))
         return rc
@@ -146,6 +147,19 @@ final class SessionHandleTests: XCTestCase {
         split(handle, prefix: "test_")
 
         XCTAssertTrue(try outputFiles().isSuperset(of: ["test_markers.txt", "test_markers.mid"]))
+    }
+
+    func testCancelledSplitReturnsCancelledAndLeavesNoFile() throws {
+        let handle = try open("case08_usb_stereo/session")
+        defer { desgrana_session_close(handle) }
+
+        var err = [CChar](repeating: 0, count: Int(bufLen))
+        let rc = desgrana_session_split(handle, outputDir.path, "", nil, { _ in 1 }, nil,
+                                        nil, nil, nil, &err, bufLen, reportNone, nil, 0)
+
+        XCTAssertEqual(rc, splitCancelled)
+        let wavs = ((try? outputFiles()) ?? []).filter { $0.hasSuffix(".wav") }
+        XCTAssertEqual(wavs, [])
     }
 
     // MARK: - DAW export

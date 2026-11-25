@@ -72,7 +72,8 @@ private func systemReason(_ error: Error) -> String {
 
 // swiftlint:disable function_body_length cyclomatic_complexity
 /// Splits a multichannel WAV session into mono (and optionally stereo) WAV files.
-/// A failed split removes the files it wrote.
+/// `isCancelled` is asked before each block: true stops the split with
+/// `CancellationError`. A failed or cancelled split removes the files it wrote.
 @discardableResult
 public func splitSession(
     sessionDir: URL,
@@ -83,6 +84,7 @@ public func splitSession(
     useShortFilenames: Bool = false,
     takes: [URL]? = nil,
     markers: [UInt32] = [],
+    isCancelled: (() -> Bool)? = nil,
     progress: ProgressCallback? = nil
 ) throws -> SplitResult {
     let clock = ContinuousClock()
@@ -178,6 +180,10 @@ public func splitSession(
 
         var framesInTake: UInt64 = 0
         while true {
+            if isCancelled?() == true {
+                throw CancellationError()
+            }
+
             let bytesRead = try reader.read(into: UnsafeMutableRawBufferPointer(start: rawIn, count: readBytes))
             if bytesRead == 0 { break }
             totalBytesRead += UInt64(bytesRead)

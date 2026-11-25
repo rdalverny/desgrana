@@ -6,6 +6,7 @@
 #include "include/desgrana_bridge.h"
 
 #include <QApplication>
+#include <QCloseEvent>
 #include <cstring>
 #include <QDateTime>
 #include <QDesktopServices>
@@ -527,6 +528,15 @@ void DesgranaWindow::buildSplittingPage() {
     m_progress->setRange(0, 0);
     m_progress->setTextVisible(false);
 
+    // The worker deletes the files it wrote when cancelled.
+    m_cancelBtn = new QPushButton("Cancel");
+    connect(m_cancelBtn, &QPushButton::clicked, this, [this]() {
+        if (!m_worker) return;
+        m_worker->cancel();
+        m_cancelBtn->setEnabled(false);
+        m_splittingLabel->setText("Cancelling\xe2\x80\xa6");
+    });
+
     auto *layout = new QVBoxLayout(m_splittingPage);
     layout->setContentsMargins(32, 24, 32, 24);
     layout->setSpacing(0);
@@ -534,6 +544,7 @@ void DesgranaWindow::buildSplittingPage() {
     layout->addSpacing(16);
     layout->addWidget(m_progress);
     layout->addSpacing(16);
+    layout->addWidget(m_cancelBtn, 0, Qt::AlignCenter);
 }
 
 void DesgranaWindow::buildDonePage() {
@@ -677,6 +688,7 @@ void DesgranaWindow::showSplitting() {
     m_progress->setRange(0, 0);
     m_progress->setValue(0);
     m_splittingLabel->setText(QString("Extracting %1\xe2\x80\xa6").arg(m_sessionName));
+    m_cancelBtn->setEnabled(true);
     switchToPage(2);
 }
 
@@ -913,11 +925,15 @@ void DesgranaWindow::startSplit() {
     connect(worker, &SplitWorker::progress, this, &DesgranaWindow::onProgress);
     connect(worker, &SplitWorker::done,  this, &DesgranaWindow::onSplitDone);
     connect(worker, &SplitWorker::error, this, &DesgranaWindow::onSplitError);
+    connect(worker, &SplitWorker::cancelled, this, &DesgranaWindow::onSplitCancelled);
     connect(worker, &SplitWorker::done,  thread, &QThread::quit);
     connect(worker, &SplitWorker::error, thread, &QThread::quit);
+    connect(worker, &SplitWorker::cancelled, thread, &QThread::quit);
     connect(thread, &QThread::finished,  worker, &QObject::deleteLater);
     connect(thread, &QThread::finished,  thread, &QObject::deleteLater);
 
+    m_worker = worker;
+    m_splitThread = thread;
     thread->start();
 }
 
@@ -936,6 +952,19 @@ void DesgranaWindow::onSplitDone(int silentSkipped, int keptMono, int keptStereo
 
 void DesgranaWindow::onSplitError(const QString &msg) {
     showIdle(msg);
+}
+
+void DesgranaWindow::onSplitCancelled() {
+    showReady();
+}
+
+// Closing mid-split cancels it and waits, so its files are removed.
+void DesgranaWindow::closeEvent(QCloseEvent *e) {
+    if (m_worker && m_splitThread && m_splitThread->isRunning()) {
+        m_worker->cancel();
+        m_splitThread->wait();
+    }
+    QWidget::closeEvent(e);
 }
 
 // ---------------------------------------------------------------------------

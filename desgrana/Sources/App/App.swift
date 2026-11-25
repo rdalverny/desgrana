@@ -7,11 +7,26 @@ extension Notification.Name {
     static let checkForUpdatesNow = Notification.Name("DesgranaCheckForUpdatesNow")
 }
 
+@MainActor
 class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     /// Set when the OS opens the app with a file/folder (drag-to-icon, Open With…).
     @Published var pendingURL: URL?
+    weak var viewModel: SplitViewModel?
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    /// Quitting mid-extraction cancels it and waits, so no half-written file remains.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let viewModel, viewModel.isSplitting else {
+            return .terminateNow
+        }
+
+        Task {
+            await viewModel.cancelSplitAndWait()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         pendingURL = urls.first
@@ -27,6 +42,7 @@ struct DesgranaApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .onAppear { delegate.viewModel = vm }
                 .environmentObject(delegate)
                 .environmentObject(vm)
                 .sheet(isPresented: $showAbout) { AboutView() }

@@ -118,6 +118,9 @@ private enum DAWKind: Int32 {
     case audacity = 2
 }
 
+/// Mirrors `DESGRANA_SPLIT_CANCELLED` in desgrana_bridge.h.
+private let splitCancelled: Int32 = -2
+
 private let ambiguousInputMessage = "Several WAV files here. Drop a single file, or a session folder."
 private let noTakesMessage = "No WAV takes found"
 private let defaultSampleRate = 48_000.0
@@ -285,13 +288,15 @@ public func desgrana_session_toggle_link(_ handle: UnsafeMutableRawPointer, _ ch
 }
 
 /// Splits with the session's current pairs and names, then writes marker sidecars
-/// and, on request, the JSON report. Returns -1 on error (fills errBuf).
+/// and, on request, the JSON report. `cancelCb` is asked before each block: non-zero
+/// stops the split. Returns -1 on error (fills errBuf), `splitCancelled` on cancel.
 @_cdecl("desgrana_session_split")
 public func desgrana_session_split(
     _ handle: UnsafeMutableRawPointer,
     _ outputPath: UnsafePointer<CChar>,
     _ prefix: UnsafePointer<CChar>?,
     _ progressCb: (@convention(c) (Int32, Int32, Double, UnsafeMutableRawPointer?) -> Void)?,
+    _ cancelCb: (@convention(c) (UnsafeMutableRawPointer?) -> Int32)?,
     _ userData: UnsafeMutableRawPointer?,
     _ outSilentSkipped: UnsafeMutablePointer<Int32>?,
     _ outKeptMono: UnsafeMutablePointer<Int32>?,
@@ -324,6 +329,7 @@ public func desgrana_session_split(
             useShortFilenames: shortNames,
             takes: session.takes,
             markers: seInfo?.markerSamples ?? [],
+            isCancelled: { (cancelCb?(userData) ?? 0) != 0 },
             progress: { take, total, framesInTake in
                 let fraction: Double
                 if totalFrames > 0 {
@@ -361,6 +367,8 @@ public func desgrana_session_split(
         try? extraction.jsonString().write(to: reportURL, atomically: true, encoding: .utf8)
         cStringCopy(reportURL.path, into: outReportPath, maxLen: Int(outReportLen))
         return 0
+    } catch is CancellationError {
+        return splitCancelled
     } catch {
         cStringCopy("\(error)", into: errBuf, maxLen: Int(errLen))
         return -1

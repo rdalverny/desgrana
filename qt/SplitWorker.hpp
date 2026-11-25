@@ -3,6 +3,7 @@
 #pragma once
 #include <QObject>
 #include <QString>
+#include <atomic>
 #include <memory>
 #include "include/desgrana_bridge.h"
 
@@ -18,14 +19,19 @@ public:
 
     explicit SplitWorker(Params p, QObject *parent = nullptr);
 
+    // Thread-safe: called from the UI thread while run() works.
+    void cancel();
+
 public slots:
     void run();
 
 signals:
     void progress(int take, int total, double fraction);
     void done(int silentSkipped, int keptMono, int keptStereo);
+    void cancelled();
     void error(const QString &msg);
 
 private:
     Params m_params;
+    std::atomic<bool> m_cancelled{false};
 };

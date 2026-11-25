@@ -21,7 +21,7 @@ int main(int argc, char **argv) {
         desgrana_session_toggle_link(session, atoi(argv[i]));
     }
 
-    if (desgrana_session_split(session, argv[2], NULL, NULL, NULL, NULL, NULL, NULL,
+    if (desgrana_session_split(session, argv[2], NULL, NULL, NULL, NULL, NULL, NULL, NULL,
                                err, sizeof(err), DESGRANA_REPORT_NONE, NULL, 0) != 0) {
         fprintf(stderr, "split: %s\n", err);
         return 1;

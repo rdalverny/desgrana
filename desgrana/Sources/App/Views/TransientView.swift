@@ -23,6 +23,9 @@ struct TransientView: View {
                         Text("Extracting \(vm.sessionName)…")
                             .foregroundStyle(.secondary)
                     }
+                    Button("Cancel") { vm.cancelSplit() }
+                        .controlSize(.large)
+                        .keyboardShortcut(.cancelAction)
                     AnalysisStatusView()
                         .padding(.top, 8)
                 }

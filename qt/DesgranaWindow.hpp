@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Romain d'Alverny
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <QPointer>
 #include <QWidget>
 #include <QString>
 #include "include/desgrana_bridge.h"
@@ -18,6 +19,8 @@ class QMenuBar;
 class QProgressBar;
 class QPushButton;
 class QScrollArea;
+class QThread;
+class SplitWorker;
 
 class DesgranaWindow : public QWidget {
     Q_OBJECT
@@ -37,6 +40,7 @@ private slots:
     void onProgress(int take, int total, double fraction);
     void onSplitDone(int silentSkipped, int keptMono, int keptStereo);
     void onSplitError(const QString &msg);
+    void onSplitCancelled();
     void onSessionNameChanged(const QString &name);
     void openPreferences();
 private:
@@ -68,6 +72,7 @@ private:
     void checkForUpdate();
     void applyDynamicStyles();
     void changeEvent(QEvent *e) override;
+    void closeEvent(QCloseEvent *e) override;
 
     // State machine (pages shown/hidden directly - QStackedWidget always sizes to
     // the largest page and cannot shrink when switching to a smaller one)
@@ -101,6 +106,9 @@ private:
     QWidget      *m_splittingPage;
     QProgressBar *m_progress;
     QLabel       *m_splittingLabel;
+    QPushButton  *m_cancelBtn;
+    QPointer<SplitWorker> m_worker;
+    QPointer<QThread>     m_splitThread;
 
     // Done page
     QWidget     *m_donePage;

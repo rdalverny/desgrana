@@ -6,6 +6,10 @@
 SplitWorker::SplitWorker(Params p, QObject *parent)
     : QObject(parent), m_params(std::move(p)) {}
 
+void SplitWorker::cancel() {
+    m_cancelled = true;
+}
+
 void SplitWorker::run() {
     char err[512] = {};
     int32_t silentSkipped = 0, keptMono = 0, keptStereo = 0;
@@ -19,6 +23,9 @@ void SplitWorker::run() {
             auto *w = static_cast<SplitWorker *>(ud);
             emit w->progress(take, total, fraction);
         },
+        [](void *ud) -> int32_t {
+            return static_cast<SplitWorker *>(ud)->m_cancelled ? 1 : 0;
+        },
         this,
         &silentSkipped,
         &keptMono,
@@ -31,6 +38,8 @@ void SplitWorker::run() {
         emit done(static_cast<int>(silentSkipped),
                   static_cast<int>(keptMono),
                   static_cast<int>(keptStereo));
+    else if (rc == DESGRANA_SPLIT_CANCELLED)
+        emit cancelled();
     else
         emit error(QString::fromUtf8(err));
 }
