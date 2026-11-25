@@ -141,4 +141,25 @@ final class ShortFilenameTests: XCTestCase {
     func testRegularNamesUnchanged() {
         XCTAssertEqual(shortNames([1: "Console", 2: "COM10"]), ["Console.wav", "COM10.wav"])
     }
+
+    func testDuplicateNamesGetChannelSuffix() {
+        XCTAssertEqual(
+            shortNames([1: "Spare", 2: "Kick", 3: "Spare"]),
+            ["Spare_ch01.wav", "Kick.wav", "Spare_ch03.wav"]
+        )
+    }
+
+    func testCaseOnlyDuplicatesGetChannelSuffix() {
+        XCTAssertEqual(shortNames([1: "Kick", 2: "KICK"]), ["Kick_ch01.wav", "KICK_ch02.wav"])
+    }
+
+    func testStereoAndMonoDuplicateGetChannelSuffix() {
+        let names = buildOutputSpecs(
+            activePairs: [StereoPair(left: 1, right: 2)], pairedChannels: [1, 2], numChannels: 3,
+            channelNames: [1: "OH_L", 2: "OH_R", 3: "OH"], outputDir: URL(fileURLWithPath: "/out"),
+            prefix: "", useShortFilenames: true
+        ).map { $0.url.lastPathComponent }
+
+        XCTAssertEqual(names, ["OH_ch01-02.wav", "OH_ch03.wav"])
+    }
 }

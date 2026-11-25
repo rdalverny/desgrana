@@ -36,7 +36,31 @@ public func buildOutputSpecs(
             trackNames: [channelNames[ch + 1] ?? ""]
         ))
     }
-    return specs
+    guard useShortFilenames else { return specs }
+
+    return disambiguated(specs)
+}
+
+/// Short names collide when channels share a name ("Spare" twice, or "Kick"/"KICK" on a
+/// case-insensitive volume): two writers on one path corrupt the file.
+/// "Spare.wav" x2 -> "Spare_ch07.wav", "Spare_ch12.wav".
+private func disambiguated(_ specs: [OutputSpec]) -> [OutputSpec] {
+    let keys = specs.map { $0.url.lastPathComponent.lowercased() }
+    var counts: [String: Int] = [:]
+    for key in keys {
+        counts[key, default: 0] += 1
+    }
+
+    return zip(specs, keys).map { spec, key in
+        guard counts[key, default: 0] > 1 else {
+            return spec
+        }
+
+        let stem = spec.url.deletingPathExtension().lastPathComponent
+        let tag = spec.kind.sourceChannels.map { String(format: "%02d", $0) }.joined(separator: "-")
+        let url = spec.url.deletingLastPathComponent().appendingPathComponent("\(stem)_ch\(tag).wav")
+        return OutputSpec(kind: spec.kind, url: url, trackNames: spec.trackNames)
+    }
 }
 
 /// Windows device names, unusable as file names even with an extension.
