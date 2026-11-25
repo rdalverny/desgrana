@@ -13,10 +13,10 @@ final class SplitSessionTests: XCTestCase {
     }
 
     /// 2-channel 16-bit PCM WAV with non-silent samples.
-    private func writeStereoWAV(to url: URL) throws {
+    private func writeStereoWAV(to url: URL, frames: Int = 64) throws {
         let format = WAVFormat(channels: 2, sampleRate: 48_000, bitsPerSample: 16, isFloat: false)
         let writer = try WAVWriter(url: url, format: format)
-        let samples: [Int16] = Array(repeating: [1000, -1000], count: 64).flatMap { $0 }
+        let samples: [Int16] = Array(repeating: [1000, -1000], count: frames).flatMap { $0 }
         try writer.append(samples.withUnsafeBytes { Data($0) })
         try writer.finalize()
     }
@@ -37,5 +37,37 @@ final class SplitSessionTests: XCTestCase {
         ))
 
         XCTAssertEqual(try Data(contentsOf: input), original)
+    }
+
+    // A file size limit makes writes fail with EFBIG, as a full disk fails with ENOSPC:
+    // the error must name the file and keep the system's reason.
+    func testWriteFailureKeepsSystemReason() throws {
+        let dir = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let input = dir.appendingPathComponent("00000001.wav")
+        try writeStereoWAV(to: input, frames: 48_000)
+        let outputDir = dir.appendingPathComponent("out")
+
+        let sizeLimit: rlim_t = 32 << 10
+        var saved = rlimit()
+        getrlimit(RLIMIT_FSIZE, &saved)
+        let savedSignal = signal(SIGXFSZ, SIG_IGN)
+        var limited = saved
+        limited.rlim_cur = sizeLimit
+        setrlimit(RLIMIT_FSIZE, &limited)
+        defer {
+            setrlimit(RLIMIT_FSIZE, &saved)
+            signal(SIGXFSZ, savedSignal)
+        }
+
+        XCTAssertThrowsError(try splitSession(
+            sessionDir: dir, outputDir: outputDir, channelNames: [1: "Kick"],
+            useShortFilenames: true, takes: [input]
+        )) { error in
+            let message = "\(error)"
+            XCTAssertTrue(message.contains("Kick.wav"), message)
+            XCTAssertTrue(message.contains(String(cString: strerror(EFBIG))), message)
+        }
     }
 }

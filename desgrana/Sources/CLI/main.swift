@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import DesgranaCore
-// Platform backend (DesgranaCoreAudioToolbox / DesgranaCoreWav) is re-exported via Platform.swift
 #if canImport(Glibc)
 import Glibc
 #elseif canImport(Darwin)

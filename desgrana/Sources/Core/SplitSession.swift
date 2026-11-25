@@ -32,6 +32,20 @@ private func firstClash(_ specs: [OutputSpec], _ inputs: [URL]) -> URL? {
     return specs.first { inputKeys.contains(key($0.url)) }?.url
 }
 
+/// The POSIX reason behind a file error ("No space left on device"), else its description.
+/// Foundation wraps write failures in a generic "The file couldn't be saved."
+private func systemReason(_ error: Error) -> String {
+    let nsError = error as NSError
+    let posix = nsError.domain == NSPOSIXErrorDomain
+        ? nsError
+        : nsError.userInfo[NSUnderlyingErrorKey] as? NSError
+    guard let posix, posix.domain == NSPOSIXErrorDomain else {
+        return nsError.localizedDescription
+    }
+
+    return String(cString: strerror(Int32(posix.code)))
+}
+
 // swiftlint:disable function_body_length cyclomatic_complexity
 /// Splits a multichannel WAV session into mono (and optionally stereo) WAV files.
 @discardableResult
@@ -154,7 +168,8 @@ public func splitSession(
                 do {
                     try tracks[ti].writer.append(UnsafeRawBufferPointer(start: out, count: byteCount))
                 } catch {
-                    throw SplitError.writeError(0)
+                    throw SplitError.writeError(file: tracks[ti].spec.url.lastPathComponent,
+                                                reason: systemReason(error))
                 }
             }
 
@@ -166,7 +181,14 @@ public func splitSession(
         print(" \(framesInTake) frames (\(formatTime(Double(framesInTake) / sampleRate)))")
     }
 
-    for track in tracks { try track.writer.finalize() }
+    for track in tracks {
+        do {
+            try track.writer.finalize()
+        } catch {
+            throw SplitError.writeError(file: track.spec.url.lastPathComponent,
+                                        reason: systemReason(error))
+        }
+    }
 
     let elapsed = (clock.now - start).components
     let elapsedSec = Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18

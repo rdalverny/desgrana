@@ -95,10 +95,7 @@ public enum SplitError: Error, CustomStringConvertible {
     case noWavFiles
     case cannotOpenInput(String)           // file path (embed status in string if relevant)
     case cannotCreateOutput(String)        // file path
-    case cannotGetFormat(Int32)            // AudioToolbox OSStatus (macOS only)
-    case cannotSetClientFormat(Int32)      // AudioToolbox OSStatus (macOS only)
-    case readError(Int32)                  // AudioToolbox OSStatus (macOS only)
-    case writeError(Int32)                 // AudioToolbox OSStatus (macOS only)
+    case writeError(file: String, reason: String)
     case channelMismatch(expected: Int, got: Int, file: String)
     case formatMismatch(file: String)
     case outputOverwritesInput(String)     // file path
@@ -110,14 +107,8 @@ public enum SplitError: Error, CustomStringConvertible {
             return "Cannot open input '\(f)'"
         case .cannotCreateOutput(let f):
             return "Cannot create output '\(f)'"
-        case .cannotGetFormat(let s):
-            return "Cannot read input format (OSStatus \(s))"
-        case .cannotSetClientFormat(let s):
-            return "Cannot set client format (OSStatus \(s))"
-        case .readError(let s):
-            return "Read error (OSStatus \(s))"
-        case .writeError(let s):
-            return "Write error (OSStatus \(s))"
+        case .writeError(let f, let reason):
+            return "Cannot write '\(f)': \(reason)"
         case .channelMismatch(let exp, let got, let f):
             return "\(f): expected \(exp) channels, got \(got)"
         case .formatMismatch(let f):
@@ -130,9 +121,8 @@ public enum SplitError: Error, CustomStringConvertible {
     public var exitCode: Int32 {
         switch self {
         case .noWavFiles, .cannotOpenInput, .cannotCreateOutput,
-             .readError, .writeError, .outputOverwritesInput:       return 2
-        case .cannotGetFormat, .cannotSetClientFormat,
-             .channelMismatch, .formatMismatch:                     return 3
+             .writeError, .outputOverwritesInput:                   return 2
+        case .channelMismatch, .formatMismatch:                     return 3
         }
     }
 }
