@@ -124,6 +124,18 @@ final class SessionHandleTests: XCTestCase {
         XCTAssertEqual(tracks(handle).first?.right, 2)
     }
 
+    func testLinkPartnerPrefersNextThenPrevious() throws {
+        let handle = try open("case02_4mono/session")
+        defer { desgrana_session_close(handle) }
+
+        XCTAssertEqual(desgrana_session_link_partner(handle, 1), 2)
+        XCTAssertEqual(desgrana_session_link_partner(handle, 4), 3)
+
+        desgrana_session_toggle_link(handle, 1)
+        XCTAssertEqual(desgrana_session_link_partner(handle, 2), 0)
+        XCTAssertEqual(desgrana_session_link_partner(handle, 3), 4)
+    }
+
     // MARK: - Split
 
     func testSplitWritesMarkerSidecars() throws {

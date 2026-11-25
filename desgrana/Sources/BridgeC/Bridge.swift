@@ -573,32 +573,41 @@ public func desgrana_session_track(
     return 0
 }
 
+/// The channel a mono channel would pair with: its next channel if mono, else its
+/// previous one. 0 when the channel is paired or has no mono neighbor.
+private func linkPartner(_ session: Session, _ ch: Int) -> Int {
+    let paired = Set(session.effectivePairs.flatMap { [$0.left, $0.right] })
+    guard ch >= 1, ch <= session.channelCount, !paired.contains(ch) else {
+        return 0
+    }
+
+    let neighbors = [ch + 1, ch - 1].filter { $0 >= 1 && $0 <= session.channelCount }
+    return neighbors.first { !paired.contains($0) } ?? 0
+}
+
+@_cdecl("desgrana_session_link_partner")
+public func desgrana_session_link_partner(_ handle: UnsafeMutableRawPointer, _ channel: Int32) -> Int32 {
+    Int32(linkPartner(unbox(handle).session, Int(channel)))
+}
+
 /// Unlinks the pair whose left channel is `channel`, or links a mono channel with
-/// its free neighbor (next first, then previous).
+/// its link partner.
 @_cdecl("desgrana_session_toggle_link")
 public func desgrana_session_toggle_link(_ handle: UnsafeMutableRawPointer, _ channel: Int32) {
     let box = unbox(handle)
     let ch = Int(channel)
-    let pairs = box.session.effectivePairs
 
-    if pairs.contains(where: { $0.left == ch }) {
+    if box.session.effectivePairs.contains(where: { $0.left == ch }) {
         box.session.unlinkPair(left: ch)
         return
     }
 
-    let paired = Set(pairs.flatMap { [$0.left, $0.right] })
-    guard !paired.contains(ch) else {
+    let partner = linkPartner(box.session, ch)
+    guard partner != 0 else {
         return
     }
 
-    for neighbor in [ch + 1, ch - 1] where neighbor >= 1 && neighbor <= box.session.channelCount {
-        guard !paired.contains(neighbor) else {
-            continue
-        }
-
-        box.session.linkChannels(min(ch, neighbor), max(ch, neighbor))
-        return
-    }
+    box.session.linkChannels(min(ch, partner), max(ch, partner))
 }
 
 /// Splits with the session's current pairs and names, then writes marker sidecars
@@ -669,10 +678,10 @@ public func desgrana_session_split(
         }
 
         var isDir: ObjCBool = false
-        FileManager.default.fileExists(atPath: box.input.path, isDirectory: &isDir)
+        let isFolder = FileManager.default.fileExists(atPath: box.input.path, isDirectory: &isDir) && isDir.boolValue
         let extraction = buildExtractionReport(
             session: session, sessionDir: box.dir, outputDir: outputDir,
-            prefix: pfx, shortNames: shortNames, isSingleFile: !isDir.boolValue,
+            prefix: pfx, shortNames: shortNames, isSingleFile: !isFolder,
             pairs: pairs, channelNames: names, result: result, format: result.sourceFormat)
         let reportURL = outputDir.appendingPathComponent("\(pfx)report.json")
         try? extraction.jsonString().write(to: reportURL, atomically: true, encoding: .utf8)

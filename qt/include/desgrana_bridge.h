@@ -248,9 +248,12 @@ int32_t desgrana_session_track(
 );
 
 /**
- * Unlink the pair whose left channel is `channel`, or link a mono channel with its
- * free neighbor (next first, then previous).
+ * The channel a mono channel would pair with: its next channel if mono, else its
+ * previous one. 0 when the channel is paired or has no mono neighbor.
  */
+int32_t desgrana_session_link_partner(desgrana_session *session, int32_t channel);
+
+/** Unlink the pair whose left channel is `channel`, or link a mono channel with its link partner. */
 void desgrana_session_toggle_link(desgrana_session *session, int32_t channel);
 
 /**

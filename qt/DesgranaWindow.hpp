@@ -5,7 +5,7 @@
 #include <QString>
 #include "include/desgrana_bridge.h"
 #include <map>
-#include <utility>
+#include <memory>
 #include <vector>
 
 class QDragEnterEvent;
@@ -54,6 +54,12 @@ private:
     void showReady();
     void showSplitting();
     void showDone(int keptMono, int keptStereo, int silentSkipped);
+    struct Track {
+        int     left;
+        int     right;  // 0 for a mono track
+        QString label;
+    };
+    std::vector<Track> sessionTracks() const;
     void populateChannelList();
     void handleChannelRowClick(QWidget *row);
     void updateOutputPath();
@@ -106,24 +112,15 @@ private:
     // Persistent update notification
     QLabel *m_updateLabel;
 
-    // Session data
+    // Session data. Pairs and names live in the bridge session; shared with the
+    // split worker so a running split keeps it alive.
+    std::shared_ptr<desgrana_session> m_session;
     QString  m_sessionPath;
-    int32_t  m_snapFound = 0;
     QString  m_suggestedSnap;
     QString m_sessionName;
     QString m_lastOutputPath;
-    int     m_channels  = 0;
-    double  m_duration  = 0;
     qint64  m_expectedOutputBytes = 0;  // ~size the extraction will write
 
-    static constexpr int kSnapCap = 64;
-    int32_t m_pairLefts[kSnapCap]              = {};
-    int32_t m_pairRights[kSnapCap]             = {};
-    int32_t m_pairCount                        = 0;
-    int32_t m_chKeys[kSnapCap]                 = {};
-    char    m_chNames[kSnapCap][DESGRANA_CH_NAME_MAX] = {};
-    int32_t m_chCount                          = 0;
-    std::vector<std::pair<int,int>> m_effectivePairs;
-    std::map<int, QWidget *>        m_rowWidgets;
+    std::map<int, QWidget *> m_rowWidgets;
 
 };

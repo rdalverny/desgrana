@@ -3,21 +3,17 @@
 #pragma once
 #include <QObject>
 #include <QString>
-#include <string>
-#include <vector>
+#include <memory>
+#include "include/desgrana_bridge.h"
 
 class SplitWorker : public QObject {
     Q_OBJECT
 public:
     struct Params {
-        QString sessionPath;
+        std::shared_ptr<desgrana_session> session;
         QString outputPath;
         QString prefix;
-        std::vector<int32_t>     pairLefts;
-        std::vector<int32_t>     pairRights;
-        std::vector<int32_t>     chKeys;
-        std::vector<std::string> chNames;
-        bool                     writeReport = false;
+        desgrana_report report = DESGRANA_REPORT_NONE;
     };
 
     explicit SplitWorker(Params p, QObject *parent = nullptr);

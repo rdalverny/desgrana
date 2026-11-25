@@ -6,6 +6,7 @@
 #include "include/desgrana_bridge.h"
 
 #include <QApplication>
+#include <cstring>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -34,10 +35,7 @@
 #include <QStyle>
 #include <QThread>
 #include <QVBoxLayout>
-#include <algorithm>
 #include <map>
-#include <set>
-#include <string>
 #include <vector>
 
 // ---------------------------------------------------------------------------
@@ -131,18 +129,13 @@ std::vector<DawTarget> detectDaws() {
     return found;
 }
 
-// Generate the session file for the extracted WAVs in outputDir, then launch the DAW
-// on it. sessionDir is the original session folder; the bridge reads its SE_LOG to
-// derive markers.
-void launchDaw(int kind, const QString &exe, const QString &outputDir,
-               const QString &sessionDir, double durationSec, QWidget *parent) {
-    const std::string outDir  = outputDir.toStdString();
-    const std::string sessDir = sessionDir.toStdString();
-    char sessionPath[4096] = {0};
+// Generate the session file for the last extraction, then launch the DAW on it.
+void launchDaw(int kind, const QString &exe, desgrana_session *session, QWidget *parent) {
+    char sessionPath[kPathMax] = {0};
     char err[512] = {0};
 
-    const int32_t rc = desgrana_export_daw_session(
-        outDir.c_str(), sessDir.c_str(), kind, durationSec,
+    const int32_t rc = desgrana_session_export_daw(
+        session, kind,
         sessionPath, sizeof(sessionPath),
         err, sizeof(err));
 
@@ -548,7 +541,7 @@ void DesgranaWindow::buildDonePage() {
             const int kind = d.kind;
             const QString exe = d.exe;
             connect(b, &QPushButton::clicked, this, [this, kind, exe]() {
-                launchDaw(kind, exe, m_lastOutputPath, m_sessionPath, m_duration, this);
+                launchDaw(kind, exe, m_session.get(), this);
             });
             dawRow->addWidget(b);
         }
@@ -603,8 +596,7 @@ void DesgranaWindow::showReady() {
     setWindowTitle(m_sessionName + " \xe2\x80\x94 Desgrana");
     m_sessionNameEdit->setText(m_sessionName);
     populateChannelList();
-    const int stereo = static_cast<int>(m_effectivePairs.size());
-    const int rows   = m_channels - stereo; // mono rows + stereo rows
+    const int rows   = static_cast<int>(sessionTracks().size());
     const int rowH   = QFontMetrics(font()).height() + 12;
     m_channelScroll->setFixedHeight(qMin(rows, 8) * rowH);
 
@@ -683,53 +675,34 @@ void DesgranaWindow::dropEvent(QDropEvent *e) {
 // ---------------------------------------------------------------------------
 
 void DesgranaWindow::loadSession(const QString &path) {
-    char sceneName[256] = {};
-    char err[512]       = {};
-    int32_t channels    = 0;
-    double  duration    = 0;
-    int32_t snapFound   = 0;
-    char suggestedSnap[kPathMax] = {};
+    // The split worker reads the session: never replace it mid-split.
+    if (m_splittingPage->isVisible()) return;
 
-    int rc = desgrana_probe(
-        path.toUtf8().constData(),
-        &channels, &duration,
-        sceneName, sizeof(sceneName),
-        m_pairLefts,  m_pairRights,  kSnapCap, &m_pairCount,
-        m_chKeys,     &m_chNames[0][0], kSnapCap, &m_chCount,
-        err, sizeof(err), &snapFound,
-        suggestedSnap, sizeof(suggestedSnap)
-    );
-
-    if (rc != 0) {
+    char err[512] = {};
+    desgrana_session *session = desgrana_session_open(path.toUtf8().constData(), err, sizeof(err));
+    if (!session) {
         showIdle(QString::fromUtf8(err));
         return;
     }
 
+    m_session.reset(session, desgrana_session_close);
     m_sessionPath = path;
-    m_channels    = channels;
-    m_duration    = duration;
-    m_snapFound   = snapFound;
+
+    char suggestedSnap[kPathMax] = {};
+    desgrana_session_suggested_snap(session, suggestedSnap, sizeof(suggestedSnap));
     m_suggestedSnap = QString::fromUtf8(suggestedSnap);
 
-    m_effectivePairs.clear();
-    for (int i = 0; i < m_pairCount; i++)
-        m_effectivePairs.push_back({m_pairLefts[i], m_pairRights[i]});
-
-    const QFileInfo info(path);
-    if (*sceneName)
-        m_sessionName = QString::fromUtf8(sceneName);
-    else if (info.isFile())
-        // Single WAV (other recorders): default to the file name, like the macOS app.
-        m_sessionName = info.completeBaseName();
-    else
-        m_sessionName = QString("NONAME_%1").arg(QDateTime::currentDateTime().toString("yyMMddHH"));
+    char name[256] = {};
+    desgrana_session_name(session, name, sizeof(name));
+    m_sessionName = QString::fromUtf8(name);
     m_folderNameEdited = false;
     showReady();
     showSnapHint();
 }
 
 void DesgranaWindow::showSnapHint() {
-    const bool suggest = !m_snapFound && !m_suggestedSnap.isEmpty();
+    const bool snapFound = m_session && desgrana_session_has_snap(m_session.get());
+    const bool suggest = !snapFound && !m_suggestedSnap.isEmpty();
 
     if (suggest) {
         m_snapSuggestLabel->setText(
@@ -737,31 +710,26 @@ void DesgranaWindow::showSnapHint() {
     }
 
     m_snapSuggestRow->setVisible(suggest);
-    m_snapHintLabel->setVisible(!m_snapFound && !suggest);
+    m_snapHintLabel->setVisible(!snapFound && !suggest);
 }
 
 void DesgranaWindow::loadSnap(const QString &snapPath) {
-    char sceneName[256] = {};
-    int rc = desgrana_load_snap(
-        snapPath.toUtf8().constData(),
-        sceneName, sizeof(sceneName),
-        m_pairLefts, m_pairRights, kSnapCap, &m_pairCount,
-        m_chKeys, &m_chNames[0][0], kSnapCap, &m_chCount
-    );
-    if (rc != 0) return;
+    if (!m_session || m_splittingPage->isVisible()) return;
 
-    m_effectivePairs.clear();
-    for (int i = 0; i < m_pairCount; i++)
-        m_effectivePairs.push_back({m_pairLefts[i], m_pairRights[i]});
+    char before[256] = {};
+    desgrana_session_name(m_session.get(), before, sizeof(before));
+    if (desgrana_session_load_snap(m_session.get(), snapPath.toUtf8().constData()) != 0) return;
 
-    if (*sceneName) {
-        m_sessionName = QString::fromUtf8(sceneName);
+    // The name changes only when the snapshot has a scene name; keep the user's edit otherwise.
+    char after[256] = {};
+    desgrana_session_name(m_session.get(), after, sizeof(after));
+    if (strcmp(before, after) != 0) {
+        m_sessionName = QString::fromUtf8(after);
         m_sessionNameEdit->setText(m_sessionName);
         setWindowTitle(m_sessionName + " \xe2\x80\x94 Desgrana");
         updateOutputPath();
     }
 
-    m_snapFound = 1;
     showSnapHint();
     populateChannelList();
 }
@@ -862,7 +830,7 @@ void DesgranaWindow::browseSession() {
 // ---------------------------------------------------------------------------
 
 void DesgranaWindow::startSplit() {
-    if (m_sessionPath.isEmpty()) return;
+    if (!m_session) return;
     if (m_outputParentEdit->text().trimmed().isEmpty()) {
         m_outputParentEdit->setFocus();
         return;
@@ -872,20 +840,14 @@ void DesgranaWindow::startSplit() {
     showSplitting();
 
     SplitWorker::Params p;
-    p.sessionPath = m_sessionPath;
+    p.session     = m_session;
     p.outputPath  = m_lastOutputPath;
     if (!Prefs::shortNames()) {
         const QString name = m_sessionName.isEmpty()
             ? QDir(p.outputPath).dirName() : m_sessionName;
         p.prefix = name.trimmed().replace(' ', '_') + "_";
     }
-    for (const auto &pr : m_effectivePairs) {
-        p.pairLefts.push_back(pr.first);
-        p.pairRights.push_back(pr.second);
-    }
-    p.chKeys.assign(m_chKeys, m_chKeys + m_chCount);
-    for (int i = 0; i < m_chCount; i++) p.chNames.push_back(m_chNames[i]);
-    p.writeReport = Prefs::writeReport();
+    p.report = Prefs::writeReport() ? DESGRANA_REPORT_JSON : DESGRANA_REPORT_NONE;
 
     auto *thread = new QThread;
     auto *worker = new SplitWorker(std::move(p));
@@ -937,26 +899,8 @@ void DesgranaWindow::populateChannelList() {
     vbox->setContentsMargins(0, 0, 0, 0);
     vbox->setSpacing(0);
 
-    std::map<int, QString> names;
-    for (int i = 0; i < m_chCount; i++)
-        names[m_chKeys[i]] = QString::fromUtf8(m_chNames[i]);
-
-    std::map<int, int> pairOf;
-    std::set<int>      inPair;
-    for (const auto &pr : m_effectivePairs) {
-        pairOf[pr.first] = pr.second;
-        inPair.insert(pr.first);
-        inPair.insert(pr.second);
-    }
-
-    auto isLinkable = [&](int ch) {
-        if (inPair.count(ch)) return false;
-        return (ch > 1 && !inPair.count(ch - 1)) || (ch < m_channels && !inPair.count(ch + 1));
-    };
-
-    std::set<int> emitted;
-    for (int ch = 1; ch <= m_channels; ch++) {
-        if (emitted.count(ch)) continue;
+    for (const Track &track : sessionTracks()) {
+        const int ch = track.left;
 
         auto *row  = new QWidget;
         auto *hbox = new QHBoxLayout(row);
@@ -993,45 +937,28 @@ void DesgranaWindow::populateChannelList() {
             }
         }
 
-        bool isStereo = pairOf.count(ch) > 0;
-        if (isStereo) {
-            const int r = pairOf[ch];
-            emitted.insert(ch); emitted.insert(r);
+        if (track.right != 0) {
+            const int r = track.right;
 
             badge->setText("stereo");
-
-            const QString lName = names.count(ch) ? names[ch] : QString();
-            const QString rName = names.count(r)  ? names[r]  : QString();
-            if (!lName.isEmpty() && !rName.isEmpty())
-                name->setText(lName + " & " + rName);
-            else if (!lName.isEmpty())
-                name->setText(lName);
-            else
-                name->setText(QString("ch %1-%2").arg(ch).arg(r));
+            name->setText(track.label.isEmpty() ? QString("ch %1-%2").arg(ch).arg(r) : track.label);
 
             chNum->setText(QString("ch %1-%2")
                 .arg(ch, 2, 10, QChar('0')).arg(r, 2, 10, QChar('0')));
 
             row->setProperty("ch",       ch);
-            row->setProperty("isStereo", 1);
             row->setProperty("partner",  0);
             row->setCursor(Qt::PointingHandCursor);
             name->setToolTip("Click to split to mono");
             m_rowWidgets[ch] = row;
         } else {
-            emitted.insert(ch);
             badge->setText("mono");
-            name->setText(names.count(ch) ? names[ch] : QString("ch %1").arg(ch));
+            name->setText(track.label.isEmpty() ? QString("ch %1").arg(ch) : track.label);
             chNum->setText(QString("ch %1").arg(ch, 2, 10, QChar('0')));
 
-            const bool linkable = isLinkable(ch);
-            int partner = 0;
-            if (linkable) {
-                if (ch < m_channels && !inPair.count(ch + 1)) partner = ch + 1;
-                else if (ch > 1    && !inPair.count(ch - 1)) partner = ch - 1;
-            }
+            const int partner = desgrana_session_link_partner(m_session.get(), ch);
+            const bool linkable = partner != 0;
             row->setProperty("ch",       ch);
-            row->setProperty("isStereo", 0);
             row->setProperty("partner",  partner);
             if (linkable) {
                 row->setCursor(Qt::PointingHandCursor);
@@ -1092,36 +1019,26 @@ bool DesgranaWindow::eventFilter(QObject *obj, QEvent *event) {
     return QWidget::eventFilter(obj, event);
 }
 
-void DesgranaWindow::handleChannelRowClick(QWidget *row) {
-    const int ch        = row->property("ch").toInt();
-    const bool isStereo = row->property("isStereo").toInt() == 1;
+std::vector<DesgranaWindow::Track> DesgranaWindow::sessionTracks() const {
+    std::vector<Track> tracks;
+    if (!m_session) return tracks;
 
-    if (isStereo) {
-        m_effectivePairs.erase(
-            std::remove_if(m_effectivePairs.begin(), m_effectivePairs.end(),
-                [ch](const std::pair<int,int> &p){ return p.first == ch; }),
-            m_effectivePairs.end());
-    } else {
-        std::set<int> inPair;
-        for (const auto &pr : m_effectivePairs) {
-            inPair.insert(pr.first); inPair.insert(pr.second);
-        }
-        if (inPair.count(ch)) return;
-        for (int delta : {1, -1}) {
-            const int nb = ch + delta;
-            if (nb >= 1 && nb <= m_channels && !inPair.count(nb)) {
-                const int l = std::min(ch, nb), r = std::max(ch, nb);
-                m_effectivePairs.push_back({l, r});
-                std::sort(m_effectivePairs.begin(), m_effectivePairs.end());
-                break;
-            }
-        }
+    const int32_t count = desgrana_session_track_count(m_session.get());
+    for (int32_t i = 0; i < count; i++) {
+        int32_t left = 0, right = 0;
+        char label[256] = {};
+        desgrana_session_track(m_session.get(), i, &left, &right, label, sizeof(label));
+        tracks.push_back({left, right, QString::fromUtf8(label)});
     }
+    return tracks;
+}
+
+void DesgranaWindow::handleChannelRowClick(QWidget *row) {
+    desgrana_session_toggle_link(m_session.get(), row->property("ch").toInt());
 
     populateChannelList();
 
-    const int stereo = static_cast<int>(m_effectivePairs.size());
-    const int rows   = m_channels - stereo;
+    const int rows   = static_cast<int>(sessionTracks().size());
     const int rowH   = QFontMetrics(font()).height() + 12;
     m_channelScroll->setFixedHeight(qMin(rows, 8) * rowH);
     adjustSize();
