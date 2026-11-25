@@ -5,6 +5,7 @@ import XCTest
 
 final class BextTests: XCTestCase {
     // Field accessors on a raw bext payload.
+    private func description(_ d: Data) -> String { ascii(d, 0, 256) }
     private func originator(_ d: Data) -> String { ascii(d, 256, 32) }
     private func origRef(_ d: Data) -> String { ascii(d, 288, 32) }
     private func date(_ d: Data) -> String { ascii(d, 320, 10) }
@@ -63,6 +64,21 @@ final class BextTests: XCTestCase {
         XCTAssertTrue(lines[0].contains("Zoom") && lines[1].contains("Desgrana"))
     }
 
+    // Recorders store the scene/take note in Description: it carries through.
+    func testPreservesSourceDescription() throws {
+        let url = try writeWAVWithBext(
+            originator: "Zoom F8", reference: "", date: "", time: "", timeRef: 0, history: "",
+            description: "Scene 12 Take 3")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let src = try XCTUnwrap(parseSourceBext(at: url))
+        XCTAssertEqual(description(bextPayload(source: src, sampleRate: 48_000)), "Scene 12 Take 3")
+    }
+
+    func testSynthesizedBextHasNoDescription() {
+        XCTAssertEqual(description(bextPayload(source: nil, sampleRate: 48_000)), "")
+    }
+
     func testNoBextReturnsNil() throws {
         let url = try writeWAVWithBext(originator: nil, reference: "", date: "", time: "",
                                        timeRef: 0, history: "", includeBext: false)
@@ -73,14 +89,15 @@ final class BextTests: XCTestCase {
     // MARK: - Helper: minimal WAV with an optional bext chunk
 
     private func writeWAVWithBext(originator: String?, reference: String, date: String, time: String,
-                                  timeRef: UInt64, history: String, includeBext: Bool = true) throws -> URL {
+                                  timeRef: UInt64, history: String, includeBext: Bool = true,
+                                  description: String = "") throws -> URL {
         func field(_ s: String, _ len: Int) -> [UInt8] {
             var b = Array(s.utf8.prefix(len)); b += Array(repeating: 0, count: len - b.count); return b
         }
         func le32(_ v: UInt32) -> [UInt8] { [0, 8, 16, 24].map { UInt8((v >> $0) & 0xFF) } }
 
         var bext: [UInt8] = []
-        bext += field("", 256)                       // Description
+        bext += field(description, 256)              // Description
         bext += field(originator ?? "", 32)          // Originator
         bext += field(reference, 32)                 // OriginatorReference
         bext += field(date, 10)

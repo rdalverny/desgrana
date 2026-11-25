@@ -3,11 +3,12 @@
 import Foundation
 
 // MARK: - Broadcast Wave (bext) metadata
+
 //
 // Writes a `bext` chunk into each output WAV. Broadcast Wave metadata is what
 // pro field recorders and DAWs expect; a split tool should carry it through.
 // When the source take already has a `bext`, its real provenance is preserved
-// (timecode, origination date/time, originator). When it does not (the Behringer
+// (description, timecode, origination date/time, originator). When it does not (the Behringer
 // path writes none - only a JUNK pad), we do NOT fabricate a timecode: the time
 // fields stay empty, which is the bext convention for "unknown". Either way the
 // chunk records that Desgrana processed the file via a CodingHistory line.
@@ -15,6 +16,7 @@ import Foundation
 
 /// bext fixed-field offsets within the chunk payload.
 private enum Bext {
+    static let description = 0           // 256 bytes
     static let originator = 256          // 32 bytes
     static let originatorReference = 288 // 32 bytes
     static let originationDate = 320     // 10 bytes
@@ -25,6 +27,7 @@ private enum Bext {
 
 /// Provenance fields preserved from a source `bext`, when present.
 struct SourceBext {
+    let description: String
     let originator: String
     let originatorReference: String
     let originationDate: String
@@ -57,6 +60,7 @@ func parseSourceBext(_ payload: Data?) -> SourceBext? {
         history = ""
     }
     return SourceBext(
+        description: ascii(Bext.description, 256),
         originator: ascii(Bext.originator, 32),
         originatorReference: ascii(Bext.originatorReference, 32),
         originationDate: ascii(Bext.originationDate, 10),
@@ -77,7 +81,7 @@ private func fixedField(_ s: String, _ len: Int) -> Data {
 /// Builds the bext payload (602 fixed bytes + CodingHistory).
 func bextPayload(source: SourceBext?, sampleRate: Int) -> Data {
     var d = Data()
-    d.append(fixedField("", 256))                                   // Description
+    d.append(fixedField(source?.description ?? "", 256))            // Description
     d.append(fixedField(source?.originator ?? "Desgrana", 32))      // Originator
     d.append(fixedField(source?.originatorReference ?? "", 32))     // OriginatorReference
     d.append(fixedField(source?.originationDate ?? "", 10))         // OriginationDate
@@ -97,7 +101,9 @@ func bextPayload(source: SourceBext?, sampleRate: Int) -> Data {
 /// preserved; only our line is added.
 private func codingHistory(sampleRate: Int, source: SourceBext?) -> String {
     var fields = ["A=PCM"]
-    if sampleRate > 0 { fields.append("F=\(sampleRate)") }
+    if sampleRate > 0 {
+        fields.append("F=\(sampleRate)")
+    }
     fields.append("T=Desgrana \(BuildInfo.version) (\(BuildInfo.gitSHA.prefix(10)))")
     let ours = fields.joined(separator: ",")
 
