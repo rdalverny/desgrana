@@ -42,6 +42,8 @@ public struct TimedLevel: Codable, Equatable {
     public var timeSec: Double
     /// Nil for digital silence.
     public var dBFS: Double?
+    /// Signed sample value, -1...1, for a single sample; nil for a window.
+    public var value: Double?
 }
 
 public struct ChannelDiagnostics: Codable {
@@ -66,9 +68,13 @@ public struct ChannelDiagnostics: Codable {
     /// Share of the session spent well above the noise floor, 0...1.
     public var activity: Double
     public var loudnessLUFS: Double?
+    /// RMS of the active windows only, so pauses do not pull it down.
+    public var activeRMSDBFS: Double?
     public var clipEvents: Int
     public var clippedSamples: Int
-    /// First clipped runs, up to `AnalysisConstants.Clip.maxListed`.
+    /// Flat tops less than `AnalysisConstants.Clip.incidentGapSeconds` apart, merged.
+    public var clipIncidents: Int
+    /// First clip incidents, up to `AnalysisConstants.Clip.maxListed`.
     public var clips: [TimeRange]
     public var dropoutCount: Int
     public var dropouts: [TimeRange]

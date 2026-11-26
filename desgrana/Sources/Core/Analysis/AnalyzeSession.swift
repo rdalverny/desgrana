@@ -232,17 +232,20 @@ private func channelDiagnostics(_ m: ChannelMeasures, channel: Int, name: String
     let audible = m.windowPowers.filter { $0 > 0 }.sorted()
     var floor: Double?
     var activity = 0.0
+    var activeRMS: Double?
     if !audible.isEmpty {
         let index = Int(Double(audible.count - 1) * AnalysisConstants.Level.noiseFloorPercentile)
         floor = audible[index]
         let threshold = audible[index] * pow(10, AnalysisConstants.Level.activityMarginDB / 10)
-        activity = Double(m.windowPowers.filter { $0 > threshold }.count) / Double(m.windowPowers.count)
+        let active = m.windowPowers.filter { $0 > threshold }
+        activity = Double(active.count) / Double(m.windowPowers.count)
+        activeRMS = active.isEmpty ? nil : powerDB(active.reduce(0, +) / Double(active.count))
     }
 
     let silent = m.peak == 0
     func seconds(_ frame: Int) -> Double { Double(frame) / sampleRate }
     func sample(_ value: Float, _ frame: Int) -> TimedLevel? {
-        silent ? nil : TimedLevel(timeSec: seconds(frame), dBFS: amplitudeDB(Double(abs(value))))
+        silent ? nil : TimedLevel(timeSec: seconds(frame), dBFS: amplitudeDB(Double(abs(value))), value: Double(value))
     }
     func window(_ pick: ([Double]) -> Double?) -> TimedLevel? {
         guard let power = pick(audible), let index = m.windowPowers.firstIndex(of: power) else { return nil }
@@ -259,7 +262,8 @@ private func channelDiagnostics(_ m: ChannelMeasures, channel: Int, name: String
         noiseFloorDBFS: floor.flatMap(powerDB),
         activity: activity,
         loudnessLUFS: Loudness.integrated(Loudness.blocks(m.windowKPowers)),
-        clipEvents: m.clipEvents, clippedSamples: m.clippedSamples,
+        activeRMSDBFS: activeRMS,
+        clipEvents: m.clipEvents, clippedSamples: m.clippedSamples, clipIncidents: m.clipIncidents,
         clips: m.clips.map { timeRange($0, sampleRate) },
         dropoutCount: m.dropoutCount,
         dropouts: m.dropouts.prefix(AnalysisConstants.Dropout.maxListed).map { timeRange($0, sampleRate) },

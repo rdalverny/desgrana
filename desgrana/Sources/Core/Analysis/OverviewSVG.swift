@@ -85,6 +85,15 @@ private func hline(_ y: Double, width: Int, _ cls: String, _ title: String) -> S
     return titled(title, line(cls) + line("hit"))
 }
 
+/// A round dot at a time and level: a zero-length line with round caps keeps
+/// its shape although the SVG is stretched.
+private func dot(_ x: Double, db: Double, _ cls: String, _ title: String) -> String {
+    let point = { (c: String) in
+        "<line class=\"\(c)\" x1=\"\(f(x))\" x2=\"\(f(x))\" y1=\"\(f(y(db: db)))\" y2=\"\(f(y(db: db)))\"/>"
+    }
+    return titled(title, point("dot \(cls)") + point("hit"))
+}
+
 private func level(_ db: Double?) -> String {
     db.map { "\(dbfsText($0)) dBFS" } ?? "silence"
 }
@@ -111,7 +120,8 @@ private func clipMarks(_ clips: [TimeRange], _ o: Overview, sampleRate: Int) -> 
     return byColumn(clips, o).map { column, items in
         let x = Double(column) + 0.5
         let points = "\(f(x - half)),0 \(f(x + half)),0 \(f(x)),\(f(Geometry.clipHeight))"
-        return titled(groupTitle(items, noun: "Clip", unit: .samples(rate: sampleRate)), "<polygon class=\"m-clip\" points=\"\(points)\"/>")
+        let title = groupTitle(items, noun: "Clip", unit: .samplesOrMilliseconds(rate: sampleRate))
+        return titled(title, "<polygon class=\"m-clip\" points=\"\(points)\"/>")
     }.joined()
 }
 
@@ -154,21 +164,20 @@ func waveformSVG(_ c: ChannelDiagnostics, envelope e: ChannelEnvelope, overview 
         parts.append(hline(y(db: dc), width: o.columns, "h-dc", "DC offset \(level(dc))"))
     }
 
-    if let w = c.quietestWindow {
-        parts.append(vline(x(w.timeSec), "m-quiet", "Quietest 100 ms: \(level(w.dBFS)) at \(formatTime(w.timeSec))"))
-    }
-    if let w = c.loudestWindow {
-        parts.append(vline(x(w.timeSec), "m-loud", "Loudest 100 ms: \(level(w.dBFS)) at \(formatTime(w.timeSec))"))
-    }
-    if let s = c.minSample {
-        parts.append(vline(x(s.timeSec), "m-minmax", "Min sample \(level(s.dBFS)) at \(formatTime(s.timeSec))"))
-    }
-    if let s = c.maxSample {
-        parts.append(vline(x(s.timeSec), "m-minmax", "Max sample \(level(s.dBFS)) at \(formatTime(s.timeSec))"))
-    }
     if let t = c.peakSec {
         parts.append(vline(x(t), "m-peak", "Peak \(level(c.peakDBFS)) at \(formatTime(t))"))
     }
+
+    func addDot(_ timed: TimedLevel?, _ cls: String, _ label: String) {
+        guard let timed, let db = timed.dBFS, inScale(db) else { return }
+        let text = timed.value.map { "\(sampleText($0)) (\(level(db)))" } ?? level(db)
+        parts.append(dot(x(timed.timeSec), db: db, cls, "\(label) \(text) at \(formatTime(timed.timeSec))"))
+    }
+
+    addDot(c.quietestWindow, "m-quiet", "Quietest 100 ms:")
+    addDot(c.loudestWindow, "m-loud", "Loudest 100 ms:")
+    addDot(c.minSample, "m-minmax", "Min sample")
+    addDot(c.maxSample, "m-minmax", "Max sample")
 
     for (i, t) in o.takeBoundaries.enumerated() {
         parts.append(vline(x(t), "take", "Take \(i + 2) starts at \(formatTime(t))", to: Geometry.tickHeight))
@@ -192,52 +201,53 @@ func waveformSVG(_ c: ChannelDiagnostics, envelope e: ChannelEnvelope, overview 
         + "<div class=\"ruler\">\(ticks.joined())</div></div></div>"
 }
 
-/// Legend of the waveform marks, shown once above the channel table. Each swatch
-/// is drawn the way the mark is drawn: vertical, horizontal, tick, triangle or zone.
-func waveformLegend(_ o: Overview) -> String {
-    func key(_ shape: String, _ label: String) -> String {
-        "<span class=\"key\"><svg viewBox=\"0 0 14 14\">\(shape)</svg>\(label)</span>"
-    }
-    func vertical(_ cls: String) -> String {
-        "<line class=\"\(cls)\" x1=\"7\" x2=\"7\" y1=\"0\" y2=\"14\"/>"
-    }
-    func horizontal(_ cls: String) -> String {
-        "<line class=\"\(cls)\" x1=\"0\" x2=\"14\" y1=\"7\" y2=\"7\"/>"
-    }
-    func tick(_ cls: String) -> String {
-        "<line class=\"\(cls)\" x1=\"7\" x2=\"7\" y1=\"0\" y2=\"6\"/>"
+/// Swatches of the waveform marks, shown in the channel table header before
+/// the column title they refer to. Each is drawn the way the mark is drawn.
+enum WaveformKey {
+    private static func key(_ shape: String) -> String {
+        "<span class=\"key\"><svg viewBox=\"0 0 14 14\">\(shape)</svg></span>"
     }
 
-    let column = String(format: "%.1f", o.secondsPerColumn)
-    return "<p class=\"intro\">Under each channel, its level over time in dBFS, on the same scale for all "
-        + "channels (left). Light band: peaks (positive or negative, whichever is larger); dark band: average "
-        + "RMS; their lower edge: the quietest 100 ms, so pauses show as dips. Levels below -80 dBFS are not drawn. "
-        + "One column is about \(column) s. Hover a mark for its value and timecode.<br>"
-        + key(vertical("m-peak"), "peak") + key(vertical("m-minmax"), "max / min sample")
-        + key(vertical("m-loud"), "loudest") + key(vertical("m-quiet"), "quietest")
-        + key("<polygon class=\"m-clip\" points=\"2,0 12,0 7,8\"/>", "clips")
-        + key("<rect class=\"m-drop\" x=\"4\" y=\"0\" width=\"6\" height=\"14\"/>", "dropouts")
-        + key(tick("take"), "take start") + key(tick("marker"), "marker")
-        + key(horizontal("h-floor"), "noise floor") + key(horizontal("h-hum"), "hum")
-        + key(horizontal("h-dc"), "DC") + "</p>"
+    private static func vertical(_ cls: String) -> String {
+        key("<line class=\"\(cls)\" x1=\"7\" x2=\"7\" y1=\"0\" y2=\"14\"/>")
+    }
+
+    private static func horizontal(_ cls: String) -> String {
+        key("<line class=\"\(cls)\" x1=\"0\" x2=\"14\" y1=\"7\" y2=\"7\"/>")
+    }
+
+    private static func dot(_ cls: String) -> String {
+        key("<line class=\"dot \(cls)\" x1=\"7\" x2=\"7\" y1=\"7\" y2=\"7\"/>")
+    }
+
+    static let peak = vertical("m-peak")
+    static let maxMin = dot("m-minmax")
+    static let loudest = dot("m-loud")
+    static let quietest = dot("m-quiet")
+    static let clips = key("<polygon class=\"m-clip\" points=\"2,0 12,0 7,8\"/>")
+    static let dropouts = key("<rect class=\"m-drop\" x=\"4\" y=\"0\" width=\"6\" height=\"14\"/>")
+    static let noiseFloor = horizontal("h-floor")
+    static let hum = horizontal("h-hum")
+    static let dc = horizontal("h-dc")
 }
 
 let waveformStyle = """
     tr.wave td { padding: 0 .45rem .6rem; border-bottom: 1px solid #eee; }
     .wavebox { display: flex; gap: .3rem; }
-    .dbscale { position: relative; width: 2rem; height: 72px; font-size: 10px; color: #888; flex: none; }
+    .dbscale { position: relative; width: 2rem; height: 72px; font-size: 11px; color: #888; flex: none; }
     .dbscale span { position: absolute; right: 0; transform: translateY(-50%); line-height: 1; }
     .plot { flex: 1; min-width: 0; }
     .plot svg { display: block; width: 100%; height: 72px; background: #fafbfc; }
-    .ruler { display: flex; justify-content: space-between; font-size: 11px; color: #888; }
-    .key { display: inline-flex; align-items: center; gap: .25rem; margin-right: .8rem; white-space: nowrap; }
+    .ruler { display: flex; justify-content: space-between; font-size: 12px; color: #888; }
+    .key { display: inline-flex; vertical-align: middle; margin-right: .25rem; }
     .key svg { width: 14px; height: 14px; }
     .env { fill: #c9d6e8; } .rms { fill: #6f8db5; }
     line { vector-effect: non-scaling-stroke; stroke-width: 1.5; }
-    line.hit { stroke: transparent; stroke-width: 8; }
+    line.hit { stroke: transparent; stroke-width: 8; stroke-linecap: round; }
+    line.dot { stroke-width: 7; stroke-linecap: round; }
     .baseline { stroke: #d0d4da; stroke-width: 1; } .grid { stroke: #e9ecef; stroke-width: 1; }
     .m-peak { stroke: #e8590c; } .m-minmax { stroke: #f2a900; }
-    .m-loud { stroke: #1971c2; } .m-quiet { stroke: #2b8a3e; }
+    .m-loud { stroke: #e03131; } .m-quiet { stroke: #000; }
     .m-clip { fill: #e03131; } .m-drop { fill: #343a40; fill-opacity: .55; }
     .h-floor { stroke: #868e96; stroke-dasharray: 4 3; } .h-hum { stroke: #d6336c; stroke-dasharray: 2 3; }
     .h-dc { stroke: #f08c00; stroke-dasharray: 6 3; }
@@ -245,6 +255,6 @@ let waveformStyle = """
     @media (prefers-color-scheme: dark) {
       .plot svg { background: #232323; } tr.wave td { border-color: #333; }
       .env { fill: #3a4a60; } .rms { fill: #7f9dc6; } .baseline { stroke: #444; } .grid { stroke: #2e2e2e; }
-      .take { stroke: #ccc; } .m-drop { fill: #000; fill-opacity: .6; }
+      .take { stroke: #ccc; } .m-quiet { stroke: #fff; } .m-drop { fill: #000; fill-opacity: .6; }
     }
     """

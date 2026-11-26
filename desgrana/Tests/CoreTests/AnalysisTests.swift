@@ -291,12 +291,62 @@ final class AnalysisTests: XCTestCase {
         XCTAssertEqual(c.clippedSamples, 20)
     }
 
+    func testStartingGainNeverRaisesPeakAboveFullScale() {
+        XCTAssertEqual(startingGain(level: -30, target: -18, peakDB: -6), SuggestedGain(db: 6, limitedByPeak: true))
+        XCTAssertEqual(startingGain(level: -30, target: -18, peakDB: -20), SuggestedGain(db: 12, limitedByPeak: false))
+        XCTAssertEqual(startingGain(level: -10, target: -18, peakDB: 0), SuggestedGain(db: -8, limitedByPeak: false))
+        XCTAssertEqual(startingGain(level: -24, target: -18, peakDB: 0), SuggestedGain(db: 0, limitedByPeak: true))
+        XCTAssertNil(startingGain(level: nil, target: -18, peakDB: 0))
+    }
+
+    func testCommonLUFSTargetIsReachableByEveryTrack() {
+        // Kick: -30 LUFS, no headroom. Voice: -40 LUFS, 19.2 dB of headroom.
+        let target = commonLUFSTarget([(lufs: -30.04, peakDB: 0), (lufs: -40.2, peakDB: -19.2)])
+        XCTAssertEqual(try XCTUnwrap(target), -30.1, accuracy: 1e-9, "rounded down to 0.1 dB, so no gain hits the cap")
+        XCTAssertNil(commonLUFSTarget([]))
+    }
+
+    func testGainTableListsAudibleChannels() throws {
+        // Played half then a quiet half, 80 dB lower: only the played half is active.
+        let lead = sine(rate, frequency: 440, amplitude: 0.1) + sine(rate, frequency: 440, amplitude: 0.000_01)
+        let take = try writeTake("00000001.WAV", [lead, [Float](repeating: 0, count: rate * 2)])
+        let d = try analyzeSession(AnalysisRequest(takes: [take], channelNames: [1: "Lead", 2: "Spare"]))
+        XCTAssertEqual(try XCTUnwrap(d.channels[0].activeRMSDBFS), -23.0, accuracy: 0.1)
+
+        let html = renderDiagnosticsHTML(d, title: "Show")
+        let gains = try XCTUnwrap(html.components(separatedBy: "<h2>Starting gains</h2>").last)
+        XCTAssertTrue(gains.contains("Lead"))
+        XCTAssertFalse(gains.contains("Spare"))
+        XCTAssertTrue(gains.contains("<td>+5.0</td>"), "-23 dBFS RMS to -18")
+        XCTAssertTrue(gains.contains("<td>+14.0</td>"), "-20 dBFS peak to -6")
+        XCTAssertTrue(gains.contains("id=\"lufs-target\" type=\"number\" step=\"0.1\" value=\""))
+        XCTAssertTrue(gains.contains("<td class=\"lufs-gain\" data-lufs="), "the only track sets the target: no cap")
+    }
+
+    func testCloseFlatTopsMergeIntoIncidents() throws {
+        // Two bursts of 100 Hz clipping (a flat top every 5 ms), 1 s apart.
+        let burst = sine(rate / 4, frequency: 100, amplitude: 1.5).map { max(-1, min(1, $0)) }
+        let gap = [Float](repeating: 0, count: rate)
+        let c = try analyze([burst + gap + burst]).channels[0]
+
+        XCTAssertGreaterThan(c.clipEvents, 2)
+        XCTAssertEqual(c.clipIncidents, 2)
+        XCTAssertEqual(c.clips.count, 2)
+        XCTAssertEqual(try XCTUnwrap(c.clips.first?.durationSec), 0.25, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(c.clips.last?.startSec), 1.25, accuracy: 0.01)
+    }
+
     func testClipTimecodesAreListed() throws {
-        // 100 Hz clipped: one flat top per half period, every 5 ms.
-        let clipped = sine(rate, frequency: 100, amplitude: 1.5).map { max(-1, min(1, $0)) }
+        // A 4-sample flat top every 60 ms: each one an incident of its own.
+        let spacing = rate * 6 / 100
+        var clipped = sine(rate * 8, frequency: 440, amplitude: 0.5)
+        for start in stride(from: 0, to: clipped.count - 4, by: spacing) {
+            clipped.replaceSubrange(start ..< start + 4, with: [Float](repeating: -1, count: 4))
+        }
         let d = try analyze([clipped])
         let c = d.channels[0]
-        XCTAssertEqual(c.clips.count, min(c.clipEvents, AnalysisConstants.Clip.maxListed))
+        XCTAssertEqual(c.clipIncidents, c.clipEvents)
+        XCTAssertEqual(c.clips.count, AnalysisConstants.Clip.maxListed)
         XCTAssertLessThan(try XCTUnwrap(c.clips.first?.startSec), 0.005)
 
         let clipping = try XCTUnwrap(d.findings.first { $0.kind == .clipping })
@@ -350,7 +400,7 @@ final class AnalysisTests: XCTestCase {
         let html = renderDiagnosticsHTML(d, title: "Show")
         XCTAssertTrue(html.contains("Lead"))
         XCTAssertFalse(html.contains("Spare"))
-        XCTAssertTrue(html.contains("(date of 00000001.WAV)"))
+        XCTAssertTrue(html.contains("(date of file 00000001.WAV)"))
         XCTAssertTrue(html.contains("<footer>Analysis by <a href=\"\(Constants.URLs.github)\">Desgrana</a> "))
         XCTAssertFalse(html.contains("position: sticky"))
     }
@@ -374,7 +424,8 @@ final class AnalysisTests: XCTestCase {
         XCTAssertEqual(html.components(separatedBy: "<tr class=\"wave\">").count - 1, 1)
         XCTAssertTrue(html.contains("<title>Take 2 starts at 00:01.000</title>"))
         XCTAssertTrue(html.contains("<title>Marker 1 at 00:00.500</title>"))
-        XCTAssertTrue(html.contains(" clips, 00:00."), "clips of one column grouped in one mark")
+        XCTAssertTrue(html.contains("<title>Clip at 00:00."), "2 s of clipping drawn as one incident")
+        XCTAssertTrue(html.contains(" ms)</title>"), "incident duration in ms")
         XCTAssertTrue(html.contains("<polygon class=\"m-clip\""))
         XCTAssertTrue(html.contains("<span style=\"top: 3.0%\">0</span>"), "0 dBFS at the top")
         XCTAssertTrue(html.contains("<span style=\"top: 97.0%\">-80</span>"), "-80 dBFS on the baseline")
@@ -432,9 +483,10 @@ final class AnalysisTests: XCTestCase {
         let right = left.map { $0 * 1.002 }
         let d = try analyze([left, right], pairs: [StereoPair(left: 1, right: 2)])
         let html = renderDiagnosticsHTML(d, title: "Show")
-        XCTAssertTrue(html.contains("max -6.0<br>"))
-        XCTAssertTrue(html.contains("min -6.0<br>"))
-        XCTAssertTrue(html.contains("Min sample -6.0 dBFS"))
+        XCTAssertTrue(html.contains("max +0.500 <span class=\"dim\">-6.0 dBFS</span><br>"))
+        XCTAssertTrue(html.contains("min -0.500 <span class=\"dim\">-6.0 dBFS</span><br>"))
+        XCTAssertTrue(html.contains("Min sample -0.500 (-6.0 dBFS)"))
+        XCTAssertEqual(sampleText(-0.0001), "0.000")
         XCTAssertFalse(html.contains("+ -"))
         XCTAssertFalse(html.contains("--6"))
         XCTAssertTrue(html.contains("<td class=\"good\">0.0</td>"), "-0.0 balance shown as 0.0")
@@ -501,13 +553,12 @@ final class AnalysisTests: XCTestCase {
         XCTAssertTrue(json.contains("\"silent\":true"))
     }
 
-    func testHTMLEscapesNamesAndShowsSummary() throws {
+    func testHTMLEscapesNames() throws {
         let take = try writeTake("00000001.WAV", [noise(rate, amplitude: 0.003)])
         let d = try analyzeSession(AnalysisRequest(takes: [take], channelNames: [1: "<Kick & Co>"]))
         let html = renderDiagnosticsHTML(d, title: "Show")
         XCTAssertTrue(html.contains("&lt;Kick &amp; Co&gt;"))
         XCTAssertFalse(html.contains("<Kick"))
-        XCTAssertTrue(html.contains("1 warning<"))
     }
 
     func testContinuousTakesHaveNoJump() throws {

@@ -17,11 +17,21 @@ func dbfsText(_ value: Double) -> String {
     return text == "-0.00" ? "0.00" : text
 }
 
+/// "+1.000", "-0.512": a sample value with its sign. "-0.000" reads as negative: shown as "0.000".
+func sampleText(_ value: Double) -> String {
+    let text = String(format: "%+.3f", value)
+    return Double(text) == 0 ? "0.000" : text
+}
+
 /// How long a run lasts. Clips last a few samples, under 0.1 ms.
 enum DurationUnit {
     case milliseconds
     case samples(rate: Int)
+    /// Samples under 1 ms, milliseconds above: a lone flat top or a whole clip incident.
+    case samplesOrMilliseconds(rate: Int)
 }
+
+private let secondsPerMs = 0.001
 
 /// "12 ms" or "3 smp".
 func durationText(_ seconds: Double, _ unit: DurationUnit) -> String {
@@ -30,6 +40,8 @@ func durationText(_ seconds: Double, _ unit: DurationUnit) -> String {
         return String(format: "%.0f ms", seconds * 1000)
     case .samples(let rate):
         return "\(Int((seconds * Double(rate)).rounded())) smp"
+    case .samplesOrMilliseconds(let rate):
+        return durationText(seconds, seconds < secondsPerMs ? .samples(rate: rate) : .milliseconds)
     }
 }
 
@@ -107,8 +119,8 @@ private func channelFindings(_ c: ChannelDiagnostics, _ names: [Int: String]) ->
     }
 
     if c.clipEvents > 0 && peak >= AnalysisConstants.Clip.minPeakDB {
-        add(.clipping, "\(c.clipEvents) clipped runs (\(c.clippedSamples) samples) at \(dbfsText(peak)) dBFS: "
-            + timecodes(c.clips, total: c.clipEvents))
+        add(.clipping, "\(c.clipIncidents) clip incident\(c.clipIncidents == 1 ? "" : "s") (\(c.clipEvents) flat tops, "
+            + "\(c.clippedSamples) samples) at \(dbfsText(peak)) dBFS: " + timecodes(c.clips, total: c.clipIncidents))
     }
 
     let at = c.peakSec.map { " at \(formatTime($0))" } ?? ""

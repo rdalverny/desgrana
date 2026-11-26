@@ -32,6 +32,7 @@ struct ChannelMeasures {
     private let minDropout: Int
     private let maxDropout: Int
     private let clipFloor: Float
+    private let clipIncidentGap: Int
 
     private(set) var frames = 0
     private(set) var sum = 0.0
@@ -44,8 +45,13 @@ struct ChannelMeasures {
     private(set) var minFrame = 0
     private(set) var clipEvents = 0
     private(set) var clippedSamples = 0
+    private(set) var clipIncidents = 0
+    /// First clip incidents, up to `AnalysisConstants.Clip.maxListed`.
     private(set) var clips: [FrameRange] = []
     private var clipRun = 0
+    private var lastClipEnd: Int?
+    /// The open incident is the last of `clips`, so it can still grow.
+    private var clipIncidentListed = false
 
     private(set) var dropouts: [FrameRange] = []
     private(set) var dropoutCount = 0
@@ -81,6 +87,7 @@ struct ChannelMeasures {
         minDropout = Int(sampleRate * AnalysisConstants.Dropout.minSeconds)
         maxDropout = Int(sampleRate * AnalysisConstants.Dropout.maxSeconds)
         clipFloor = Float(linearAmplitude(db: AnalysisConstants.Clip.minPeakDB))
+        clipIncidentGap = Int(sampleRate * AnalysisConstants.Clip.incidentGapSeconds)
         kWeighting = KWeighting(sampleRate: sampleRate)
         hum50 = AnalysisConstants.Hum.mains50.map { Goertzel(frequency: $0, sampleRate: sampleRate) }
         hum60 = AnalysisConstants.Hum.mains60.map { Goertzel(frequency: $0, sampleRate: sampleRate) }
@@ -147,11 +154,26 @@ struct ChannelMeasures {
         if clipRun >= AnalysisConstants.Clip.minRun {
             clipEvents += 1
             clippedSamples += clipRun
-            if clips.count < AnalysisConstants.Clip.maxListed {
-                clips.append(FrameRange(start: end - clipRun, length: clipRun))
-            }
+            addToIncident(FrameRange(start: end - clipRun, length: clipRun))
         }
         clipRun = 0
+    }
+
+    private mutating func addToIncident(_ run: FrameRange) {
+        defer { lastClipEnd = run.end }
+
+        if let last = lastClipEnd, run.start - last <= clipIncidentGap {
+            if clipIncidentListed {
+                clips[clips.count - 1].length = run.end - clips[clips.count - 1].start
+            }
+            return
+        }
+
+        clipIncidents += 1
+        clipIncidentListed = clips.count < AnalysisConstants.Clip.maxListed
+        if clipIncidentListed {
+            clips.append(run)
+        }
     }
 
     private mutating func measureZeros(_ x: Float, index: Int) {

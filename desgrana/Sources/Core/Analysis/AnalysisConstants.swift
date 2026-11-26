@@ -17,8 +17,19 @@ public enum AnalysisConstants {
         static let minRun = 3
         /// Below this peak, a plateau is not clipping.
         static let minPeakDB = -1.0
-        /// Clipped runs kept per channel in the report.
+        /// Flat tops closer than this merge into one clip incident: a clipped
+        /// 100 Hz note gives a flat top every 5 ms, read as one incident.
+        static let incidentGapSeconds = 0.05
+        /// Clip incidents kept per channel in the report.
         static let maxListed = 100
+    }
+
+    /// Targets of the starting gains, one per measure.
+    enum Gain {
+        static let targetLUFS = -18.0
+        /// About 0 VU on a console calibrated at -18 dBFS.
+        static let targetActiveRMSDB = -18.0
+        static let targetPeakDB = -6.0
     }
 
     enum Level {

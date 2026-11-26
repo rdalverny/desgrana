@@ -129,13 +129,7 @@ private struct AnalysisStatusView: View {
             Button {
                 NSWorkspace.shared.open(report)
             } label: {
-                if warnings == 0 {
-                    Label("Diagnostics: all OK", systemImage: "checkmark.seal")
-                } else {
-                    Label("Diagnostics: \(warnings) warning\(warnings == 1 ? "" : "s")",
-                          systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                }
+                Text(warnings == 0 ? "Diagnostics: all OK" : "Diagnostics: \(warnings) warning\(warnings == 1 ? "" : "s")")
             }
             .help("Open the diagnostics report")
 
