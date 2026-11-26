@@ -3,6 +3,20 @@
 import SwiftUI
 import DesgranaCore
 
+private let windowWidth: CGFloat = 520
+
+/// "43 min 33 s", "1 h 02 min 05 s", "12 s".
+func formatDuration(_ seconds: Double) -> String {
+    let total = Int(seconds.rounded())
+    let h = total / 3600
+    let m = total % 3600 / 60
+    let s = total % 60
+    if h > 0 {
+        return String(format: "%d h %02d min %02d s", h, m, s)
+    }
+    return m > 0 ? "\(m) min \(s) s" : "\(s) s"
+}
+
 struct ContentView: View {
     @EnvironmentObject private var vm: SplitViewModel
     @EnvironmentObject private var appDelegate: AppDelegate
@@ -16,19 +30,19 @@ struct ContentView: View {
             switch vm.state {
             case .idle:
                 DropZoneView(onDrop: handleDrop, onChoose: chooseSession)
-                    .frame(width: 480, height: 220)
+                    .frame(width: windowWidth, height: 220)
             case .ready(let url):
                 readyView(sessionDir: url)
             case .splitting, .error:
                 TransientView()
-                    .frame(width: 480, height: 220)
+                    .frame(width: windowWidth, height: 220)
             case .done:
                 TransientView()
-                    .frame(width: 480)
+                    .frame(width: windowWidth)
             }
 
         }
-        .frame(width: 480)
+        .frame(width: windowWidth)
         .fixedSize()
         .onAppear {
             let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
@@ -70,23 +84,26 @@ struct ContentView: View {
 
     func readyView(sessionDir: URL) -> some View {
         VStack(spacing: 0) {
-            HStack(alignment: .center) {
-                TextField("Session name", text: Binding(
-                    get: { vm.sessionName }, set: { vm.sessionName = $0 }))
-                    .font(.headline)
-                    .textFieldStyle(.plain)
-                    .lineLimit(1)
-                    .onChange(of: vm.sessionName) { v in
-                        if v.count > 300 { vm.sessionName = String(v.prefix(300)) }
-                    }
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 3)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 5)
-                            .stroke(Color.secondary.opacity(sessionNameHovered ? 0.22 : 0), lineWidth: 1)
-                    )
-                    .onHover { sessionNameHovered = $0 }
-                    .padding(.horizontal, -5)
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    TextField("Session name", text: Binding(
+                        get: { vm.sessionName }, set: { vm.sessionName = $0 }))
+                        .font(.title3.weight(.semibold))
+                        .textFieldStyle(.plain)
+                        .lineLimit(1)
+                        .onChange(of: vm.sessionName) { v in
+                            if v.count > 300 { vm.sessionName = String(v.prefix(300)) }
+                        }
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 3)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5)
+                                .stroke(Color.secondary.opacity(sessionNameHovered ? 0.22 : 0), lineWidth: 1)
+                        )
+                        .onHover { sessionNameHovered = $0 }
+                        .padding(.horizontal, -5)
+                    statusLine(sessionDir: sessionDir)
+                }
                 Spacer()
                 Button("Clear session") { vm.reset() }
                     .buttonStyle(.bordered)
@@ -99,14 +116,9 @@ struct ContentView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 10) {
-                Text("Make sure your tracks are grouped as expected below.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 0)
                 TrackListView()
                     .padding(.horizontal, -4)
-                statusLine(sessionDir: sessionDir)
-                    .padding(.bottom, 6)
+                Divider()
                 destinationLine(sessionDir: sessionDir)
 
                 if vm.snapInfo == nil {
@@ -157,7 +169,7 @@ struct ContentView: View {
                 Text("·").foregroundStyle(.tertiary)
                 let missing = info.numTakes - vm.wavFiles.count
                 if missing > 0 {
-                    Text("\(vm.wavFiles.count)/\(info.numTakes) files")
+                    Text("\(vm.wavFiles.count) of \(info.numTakes) files")
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                     Text("\(missing) missing").foregroundStyle(.orange)
                 } else {
@@ -173,61 +185,28 @@ struct ContentView: View {
 
     func destinationLine(sessionDir: URL) -> some View {
         let outputURL = vm.outputDir(for: sessionDir)
-        // Shows what was typed, even empty; the folder falls back to the session name.
-        let folderName = Binding(
-            get: { vm.customFolderName ?? vm.folderName(for: sessionDir) },
-            set: { vm.customFolderName = $0 }
-        )
 
-        return Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
-            GridRow {
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
                 Text("Save to").foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    Text(displayPath(vm.outputParent))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if vm.customOutputDir != nil {
-                        Button {
-                            vm.customOutputDir = nil
-                        } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Back to the Desktop")
-                    }
-                    Button("Change\u{2026}") { chooseOutputDir(sessionDir: sessionDir) }
-                        .controlSize(.small)
-                }
+                Text(displayPath(outputURL))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button("Change\u{2026}") { chooseOutputDir(sessionDir: sessionDir) }
             }
-            GridRow {
-                Text("Folder name").foregroundStyle(.secondary)
-                TextField("Folder name", text: folderName)
-                    .textFieldStyle(.roundedBorder)
-                    .labelsHidden()
+            if isOccupied(outputURL) {
+                Label("This folder is not empty - files may be overwritten.",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
             }
-            GridRow {
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\u{2192} \(displayPath(outputURL))")
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .foregroundStyle(.secondary)
-                    if isOccupied(outputURL) {
-                        Label("This folder is not empty - files may be overwritten.",
-                              systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
-                    if let lowDisk = lowDiskWarning(sessionDir: sessionDir, outputURL: outputURL) {
-                        Label(lowDisk, systemImage: "externaldrive.badge.exclamationmark")
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                    }
-                }
+            if let lowDisk = lowDiskWarning(sessionDir: sessionDir, outputURL: outputURL) {
+                Label(lowDisk, systemImage: "externaldrive.badge.exclamationmark")
+                    .font(.callout)
+                    .foregroundStyle(.red)
             }
         }
-        .font(.callout)
         .padding(.vertical, 4)
     }
 
@@ -262,19 +241,6 @@ struct ContentView: View {
             + "about \(fmt.string(fromByteCount: needed)) recommended."
     }
 
-    func formatDuration(_ seconds: Double) -> String {
-        let h = Int(seconds) / 3600
-        let m = (Int(seconds) % 3600) / 60
-        let s = seconds.truncatingRemainder(dividingBy: 60)
-        if h > 0 {
-            return String(format: "%dh %dmin %06.3f", h, m, s)
-        } else if m > 0 {
-            return String(format: "%dmin %06.3f", m, s)
-        } else {
-            return String(format: "%.3f s", s)
-        }
-    }
-
     // MARK: - Drop & file handling
 
     func handlePendingURL() {
@@ -295,17 +261,16 @@ struct ContentView: View {
     }
 
     func chooseOutputDir(sessionDir: URL) {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        let name = vm.folderName(for: sessionDir)
-        panel.title = "Choose where to create the session folder"
-        panel.message = "Desgrana creates the \u{201C}\(name)\u{201D} folder inside the folder you choose."
+        let panel = NSSavePanel()
+        panel.title = "Save the session folder"
         panel.prompt = "Choose"
+        panel.nameFieldLabel = "Folder name:"
+        panel.nameFieldStringValue = vm.folderName(for: sessionDir)
         panel.directoryURL = vm.outputParent
+        panel.canCreateDirectories = true
         if panel.runModal() == .OK, let url = panel.url {
-            vm.customOutputDir = saveLocation(picked: url, folderName: name)
+            vm.customOutputDir = url.deletingLastPathComponent()
+            vm.customFolderName = url.lastPathComponent
         }
     }
 

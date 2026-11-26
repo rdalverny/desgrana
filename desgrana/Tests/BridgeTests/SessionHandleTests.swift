@@ -80,6 +80,25 @@ final class SessionHandleTests: XCTestCase {
         XCTAssertGreaterThan(desgrana_session_duration(handle), 0)
     }
 
+    func testTakesFoundAndLogged() throws {
+        let handle = try open("case08_usb_stereo/session")
+        defer { desgrana_session_close(handle) }
+
+        var found: Int32 = -1, expected: Int32 = -1
+        desgrana_session_takes(handle, &found, &expected)
+        XCTAssertEqual(found, 1)
+        XCTAssertEqual(expected, 1)
+    }
+
+    func testChannelColorComesFromTheSnap() throws {
+        let handle = try open("case08_usb_stereo/session")
+        defer { desgrana_session_close(handle) }
+
+        XCTAssertEqual(desgrana_session_channel_color(handle, 1), -1, "case08 snap has no colors")
+        XCTAssertEqual(desgrana_session_load_snap(handle, fixture("case07_usb_stereo/session/USB_Stereo.snap")), 0)
+        XCTAssertGreaterThanOrEqual(desgrana_session_channel_color(handle, 1), 0)
+    }
+
     // MARK: - Tracks
 
     func testHardwarePairsAreStereoTracks() throws {

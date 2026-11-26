@@ -93,10 +93,11 @@ private:
     QWidget     *m_channelContainer = nullptr;
     std::map<int, QLabel*> m_badgeLabels;
     std::map<int, QLabel*> m_chnumLabels;
-    QLineEdit   *m_outputParentEdit;
-    QLineEdit   *m_folderNameEdit;
+    QLabel      *m_statusLabel = nullptr;
     QLabel      *m_outputPathLabel;
-    bool         m_folderNameEdited = false;  // follows the session name until typed in
+    QString      m_outputParent;
+    QString      m_folderName;
+    bool         m_folderNameEdited = false;  // follows the session name until chosen
     QLabel      *m_outputWarningLabel;
     QLabel      *m_lowDiskWarningLabel = nullptr;
     QPushButton *m_browseBtn;

@@ -90,6 +90,12 @@ int32_t desgrana_session_channels(desgrana_session *session);
 /** Duration in seconds, 0 if unknown. */
 double desgrana_session_duration(desgrana_session *session);
 
+/** Take files found, and takes the recorder logged in SE_LOG (0 without it). */
+void desgrana_session_takes(desgrana_session *session, int32_t *out_found, int32_t *out_expected);
+
+/** Snapshot color of a channel as 0xRRGGBB; -1 when it has none. */
+int32_t desgrana_session_channel_color(desgrana_session *session, int32_t channel);
+
 /** 1 if a snapshot is applied, 0 otherwise. */
 int32_t desgrana_session_has_snap(desgrana_session *session);
 

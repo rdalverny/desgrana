@@ -35,16 +35,6 @@ final class OutputFolderTests: XCTestCase {
         XCTAssertTrue(isOccupied(root))
     }
 
-    func testPickedFolderIsTheSaveLocation() {
-        let shows = URL(fileURLWithPath: "/Users/me/Shows")
-        XCTAssertEqual(saveLocation(picked: shows, folderName: "LIVE"), shows)
-    }
-
-    func testPickedSessionFolderIsNotNested() {
-        let live = URL(fileURLWithPath: "/Users/me/Shows/LIVE")
-        XCTAssertEqual(saveLocation(picked: live, folderName: "LIVE").path, "/Users/me/Shows")
-    }
-
     func testFolderNameIsFilenameSafe() {
         XCTAssertEqual(sessionFolderName("Live  at: Paris"), "Live_at_Paris")
     }

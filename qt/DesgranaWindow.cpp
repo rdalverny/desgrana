@@ -17,7 +17,6 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
-#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
@@ -63,12 +62,25 @@ static QString sessionFolderName(QString name) {
     return name.remove(unsafe).trimmed().replace(spaces, "_");
 }
 
-// Same rule as saveLocation in Core: picking ~/Shows/LIVE for "LIVE" saves into
-// ~/Shows/LIVE, not ~/Shows/LIVE/LIVE.
-static QString saveLocation(const QString &picked, const QString &folderName) {
-    const QFileInfo info(picked);
-    return info.fileName() == folderName ? info.absolutePath() : picked;
+// Same as formatDuration in the macOS app: "43 min 33 s", "1 h 02 min 05 s", "12 s".
+static QString formatDuration(double seconds) {
+    const int total = qRound(seconds);
+    const int h = total / 3600;
+    const int m = total % 3600 / 60;
+    const int s = total % 60;
+    if (h > 0) {
+        return QString("%1 h %2 min %3 s").arg(h).arg(m, 2, 10, QChar('0')).arg(s, 2, 10, QChar('0'));
+    }
+    return m > 0 ? QString("%1 min %2 s").arg(m).arg(s) : QString("%1 s").arg(s);
 }
+
+static QString plural(int count, const QString &noun) {
+    return QString("%1 %2%3").arg(count).arg(noun).arg(count == 1 ? "" : "s");
+}
+
+// Snapshot track colors are 0xRRGGBB; uncolored tracks get a neutral dot.
+static const char *kNoColorDot = "#9E9E9E";
+static const char *kWarningColor = "#FF9500";
 
 // Hidden files such as .DS_Store don't count.
 static bool isOccupied(const QString &dir) {
@@ -366,11 +378,21 @@ void DesgranaWindow::buildReadyPage() {
     auto *resetBtn = new QPushButton("Clear session");
     connect(resetBtn, &QPushButton::clicked, this, [this]() { showIdle(); });
 
+    m_statusLabel = new QLabel;
+    m_statusLabel->setForegroundRole(QPalette::PlaceholderText);
+    m_statusLabel->setTextFormat(Qt::RichText);
+
+    auto *titleCol = new QVBoxLayout;
+    titleCol->setContentsMargins(0, 0, 0, 0);
+    titleCol->setSpacing(2);
+    titleCol->addWidget(m_sessionNameEdit);
+    titleCol->addWidget(m_statusLabel);
+
     auto *topRow = new QHBoxLayout;
     topRow->setContentsMargins(0, 0, 0, 0);
-    topRow->addWidget(m_sessionNameEdit, 1);
+    topRow->addLayout(titleCol, 1);
     topRow->addSpacing(8);
-    topRow->addWidget(resetBtn);
+    topRow->addWidget(resetBtn, 0, Qt::AlignTop);
 
     // Snap hint - shown when no snap was found at session load
     m_snapHintLabel = new QLabel(
@@ -410,16 +432,6 @@ void DesgranaWindow::buildReadyPage() {
     suggestRow->addWidget(ignoreSnapBtn);
     m_snapSuggestRow->setVisible(false);
 
-    // Hint below the name
-    auto *warningLabel = new QLabel("Make sure your tracks are grouped as expected below:");
-    warningLabel->setForegroundRole(QPalette::PlaceholderText);
-    {
-        QFont f = warningLabel->font();
-        f.setPixelSize(11);
-        warningLabel->setFont(f);
-    }
-    warningLabel->setWordWrap(true);
-
     // Channel list - plain QScrollArea so row widgets get real Enter/Leave events.
     m_channelContainer = nullptr;
     m_channelScroll = new QScrollArea;
@@ -433,53 +445,28 @@ void DesgranaWindow::buildReadyPage() {
 
     auto *saveToLabel = new QLabel("Save to");
     saveToLabel->setForegroundRole(QPalette::PlaceholderText);
-    auto *folderNameLabel = new QLabel("Folder name");
-    folderNameLabel->setForegroundRole(QPalette::PlaceholderText);
 
-    m_outputParentEdit = new QLineEdit;
-    m_outputParentEdit->setPlaceholderText("Folder that receives the session folder");
-    connect(m_outputParentEdit, &QLineEdit::textChanged, this, &DesgranaWindow::checkOutputExists);
+    m_outputPathLabel = new QLabel;
+    m_outputPathLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    m_outputPathLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 
     m_browseBtn = new QPushButton("Change\xe2\x80\xa6");
     connect(m_browseBtn, &QPushButton::clicked, this, &DesgranaWindow::browseOutput);
 
-    m_folderNameEdit = new QLineEdit;
-    m_folderNameEdit->setPlaceholderText("Session folder name");
-    connect(m_folderNameEdit, &QLineEdit::textEdited, this, [this] { m_folderNameEdited = true; });
-    connect(m_folderNameEdit, &QLineEdit::textChanged, this, &DesgranaWindow::checkOutputExists);
+    auto *outputRow = new QHBoxLayout;
+    outputRow->setContentsMargins(0, 0, 0, 0);
+    outputRow->setSpacing(8);
+    outputRow->addWidget(saveToLabel);
+    outputRow->addWidget(m_outputPathLabel, 1);
+    outputRow->addWidget(m_browseBtn);
 
-    m_outputPathLabel = new QLabel;
-    m_outputPathLabel->setForegroundRole(QPalette::PlaceholderText);
-    m_outputPathLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-
-    auto *outputGrid = new QGridLayout;
-    outputGrid->setContentsMargins(0, 0, 0, 0);
-    outputGrid->setHorizontalSpacing(8);
-    outputGrid->setVerticalSpacing(4);
-    outputGrid->addWidget(saveToLabel, 0, 0);
-    outputGrid->addWidget(m_outputParentEdit, 0, 1);
-    outputGrid->addWidget(m_browseBtn, 0, 2);
-    outputGrid->addWidget(folderNameLabel, 1, 0);
-    outputGrid->addWidget(m_folderNameEdit, 1, 1, 1, 2);
-    outputGrid->addWidget(m_outputPathLabel, 2, 1, 1, 2);
-
-    m_outputWarningLabel = new QLabel("This folder is not empty \xe2\x80\x94 files may be overwritten.");
-    m_outputWarningLabel->setStyleSheet("QLabel { color: #FF9500; }");
-    {
-        QFont f = m_outputWarningLabel->font();
-        f.setPixelSize(11);
-        m_outputWarningLabel->setFont(f);
-    }
+    m_outputWarningLabel = new QLabel("This folder is not empty - files may be overwritten.");
+    m_outputWarningLabel->setStyleSheet(QString("QLabel { color: %1; }").arg(kWarningColor));
     m_outputWarningLabel->setWordWrap(true);
     m_outputWarningLabel->setVisible(false);
 
     m_lowDiskWarningLabel = new QLabel;
     m_lowDiskWarningLabel->setStyleSheet("QLabel { color: #FF3B30; }");
-    {
-        QFont f = m_lowDiskWarningLabel->font();
-        f.setPixelSize(11);
-        m_lowDiskWarningLabel->setFont(f);
-    }
     m_lowDiskWarningLabel->setWordWrap(true);
     m_lowDiskWarningLabel->setVisible(false);
 
@@ -502,11 +489,10 @@ void DesgranaWindow::buildReadyPage() {
     layout->addLayout(topRow);
     layout->addWidget(m_snapHintLabel);
     layout->addWidget(m_snapSuggestRow);
-    layout->addWidget(warningLabel);
     layout->addSpacing(4);
     layout->addWidget(m_channelScroll);
     layout->addWidget(outputSep);
-    layout->addLayout(outputGrid);
+    layout->addLayout(outputRow);
     layout->addWidget(m_outputWarningLabel);
     layout->addWidget(m_lowDiskWarningLabel);
     layout->addSpacing(12);
@@ -550,31 +536,30 @@ void DesgranaWindow::buildSplittingPage() {
 void DesgranaWindow::buildDonePage() {
     m_donePage = new QWidget;
 
-    auto *titleLabel = new QLabel("Done");
+    auto *checkLabel = new QLabel("\xe2\x9c\x94");
+    checkLabel->setAlignment(Qt::AlignCenter);
+    checkLabel->setStyleSheet("QLabel { color: #34C759; }");
+    {
+        QFont f = checkLabel->font();
+        f.setPixelSize(40);
+        checkLabel->setFont(f);
+    }
+
+    auto *titleLabel = new QLabel("Extraction complete");
     titleLabel->setAlignment(Qt::AlignCenter);
     {
         QFont f = titleLabel->font();
         f.setPixelSize(22);
-        f.setBold(true);
         titleLabel->setFont(f);
     }
 
     m_summaryLabel = new QLabel;
     m_summaryLabel->setAlignment(Qt::AlignCenter);
-    {
-        QFont f = m_summaryLabel->font();
-        f.setPixelSize(15);
-        m_summaryLabel->setFont(f);
-    }
+    m_summaryLabel->setForegroundRole(QPalette::PlaceholderText);
 
     m_silentLabel = new QLabel;
     m_silentLabel->setAlignment(Qt::AlignCenter);
     m_silentLabel->setForegroundRole(QPalette::PlaceholderText);
-    {
-        QFont f = m_silentLabel->font();
-        f.setPixelSize(12);
-        m_silentLabel->setFont(f);
-    }
 
     m_openDirBtn = new QPushButton("Reveal Folder");
     connect(m_openDirBtn, &QPushButton::clicked, this, [this]() {
@@ -582,29 +567,23 @@ void DesgranaWindow::buildDonePage() {
         if (QDesktopServices::openUrl(QUrl::fromLocalFile(m_lastOutputPath))) QApplication::quit();
     });
 
-    auto *newSessionBtn = new QPushButton("New session");
-    newSessionBtn->setStyleSheet(
-        "QPushButton { border-radius: 4px; padding: 6px 20px; }");
-    connect(newSessionBtn, &QPushButton::clicked, this, [this]() { showIdle(); });
+    auto *revealRow = new QHBoxLayout;
+    revealRow->setAlignment(Qt::AlignCenter);
+    revealRow->addWidget(m_openDirBtn);
 
-    auto *btnRow = new QHBoxLayout;
-    btnRow->setAlignment(Qt::AlignCenter);
-    btnRow->setSpacing(12);
-    btnRow->addWidget(newSessionBtn);
-    btnRow->addWidget(m_openDirBtn);
-
-    // "Open in <DAW>" row, one button per installed DAW (Ardour/Reaper/Audacity).
+    // "Open in" row, one button per installed DAW (Ardour/Reaper/Audacity).
     // Detected once at build time; hidden entirely when no DAW is found.
     QHBoxLayout *dawRow = nullptr;
     const std::vector<DawTarget> daws = detectDaws();
     if (!daws.empty()) {
         dawRow = new QHBoxLayout;
         dawRow->setAlignment(Qt::AlignCenter);
-        dawRow->setSpacing(12);
+        dawRow->setSpacing(8);
+        auto *openInLabel = new QLabel("Open in");
+        openInLabel->setForegroundRole(QPalette::PlaceholderText);
+        dawRow->addWidget(openInLabel);
         for (const DawTarget &d : daws) {
-            auto *b = new QPushButton(QString("Open in %1").arg(d.name));
-            b->setStyleSheet(
-                "QPushButton { border-radius: 4px; padding: 6px 20px; }");
+            auto *b = new QPushButton(d.name);
             const int kind = d.kind;
             const QString exe = d.exe;
             connect(b, &QPushButton::clicked, this, [this, kind, exe]() {
@@ -614,19 +593,30 @@ void DesgranaWindow::buildDonePage() {
         }
     }
 
+    auto *newSessionLink = new QLabel("<a href=\"new\">New session \xe2\x80\xba</a>");
+    connect(newSessionLink, &QLabel::linkActivated, this, [this]() { showIdle(); });
+
+    auto *bottomRow = new QHBoxLayout;
+    bottomRow->addStretch();
+    bottomRow->addWidget(newSessionLink);
+
     auto *layout = new QVBoxLayout(m_donePage);
-    layout->setContentsMargins(32, 24, 32, 24);
+    layout->setContentsMargins(32, 24, 32, 20);
     layout->setSpacing(0);
+    layout->addWidget(checkLabel);
+    layout->addSpacing(8);
     layout->addWidget(titleLabel);
-    layout->addSpacing(6);
+    layout->addSpacing(8);
     layout->addWidget(m_summaryLabel);
     layout->addWidget(m_silentLabel);
-    layout->addSpacing(16);
-    layout->addLayout(btnRow);
+    layout->addSpacing(18);
+    layout->addLayout(revealRow);
     if (dawRow) {
-        layout->addSpacing(QFontMetrics(font()).height() + 10);
+        layout->addSpacing(14);
         layout->addLayout(dawRow);
     }
+    layout->addSpacing(20);
+    layout->addLayout(bottomRow);
 }
 
 // ---------------------------------------------------------------------------
@@ -662,6 +652,19 @@ void DesgranaWindow::showIdle(const QString &error) {
 void DesgranaWindow::showReady() {
     setWindowTitle(m_sessionName + " \xe2\x80\x94 Desgrana");
     m_sessionNameEdit->setText(m_sessionName);
+
+    // "43 min 33 s · 1 of 4 files ⚠ 3 missing"
+    int32_t found = 0, expected = 0;
+    desgrana_session_takes(m_session.get(), &found, &expected);
+    QString status = formatDuration(desgrana_session_duration(m_session.get())) + " \xc2\xb7 ";
+    if (expected > found) {
+        status += QString("%1 of %2 files <span style=\"color: %3\">\xe2\x9a\xa0 %4 missing</span>")
+            .arg(found).arg(expected).arg(kWarningColor).arg(expected - found);
+    } else {
+        status += plural(found, "file");
+    }
+    m_statusLabel->setText(status);
+
     populateChannelList();
     const int rows   = static_cast<int>(sessionTracks().size());
     const int rowH   = QFontMetrics(font()).height() + 12;
@@ -695,14 +698,17 @@ void DesgranaWindow::showSplitting() {
 void DesgranaWindow::showDone(int keptMono, int keptStereo, int silentSkipped) {
     m_silentSkipped = silentSkipped;
 
-    QStringList parts;
-    if (keptStereo > 0) parts << QString("%1 stereo").arg(keptStereo);
-    if (keptMono   > 0) parts << QString("%1 mono").arg(keptMono);
-    m_summaryLabel->setText(parts.join(", ") + " extracted");
+    // "7 tracks (2 stereo, 5 mono) · 43 min 33 s"
+    QStringList kinds;
+    if (keptStereo > 0) kinds << QString("%1 stereo").arg(keptStereo);
+    if (keptMono   > 0) kinds << QString("%1 mono").arg(keptMono);
+    const QString detail = kinds.isEmpty() ? QString() : " (" + kinds.join(", ") + ")";
+    m_summaryLabel->setText(plural(keptMono + keptStereo, "track") + detail + " \xc2\xb7 "
+                            + formatDuration(desgrana_session_duration(m_session.get())));
 
     m_silentLabel->setVisible(silentSkipped > 0);
     if (silentSkipped > 0)
-        m_silentLabel->setText(QString("%1 silent ignored").arg(silentSkipped));
+        m_silentLabel->setText(plural(silentSkipped, "silent track") + " skipped");
 
     switchToPage(3);
 }
@@ -814,20 +820,20 @@ void DesgranaWindow::updateOutputPath() {
         parent = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
     }
 
-    m_outputParentEdit->setText(QDir::toNativeSeparators(parent));
+    m_outputParent = parent;
     if (!m_folderNameEdited) {
-        m_folderNameEdit->setText(sessionFolderName(m_sessionName));
+        m_folderName = sessionFolderName(m_sessionName);
     }
     checkOutputExists();
 }
 
-// <Save to>/<Folder name>; an empty folder name falls back to the session name.
+// <parent>/<folder name>; an empty folder name falls back to the session name.
 QString DesgranaWindow::outputPath() const {
-    QString folder = sessionFolderName(m_folderNameEdit->text());
+    QString folder = sessionFolderName(m_folderName);
     if (folder.isEmpty()) {
         folder = sessionFolderName(m_sessionName);
     }
-    return QDir(QDir::fromNativeSeparators(m_outputParentEdit->text().trimmed())).filePath(folder);
+    return QDir(m_outputParent).filePath(folder);
 }
 
 void DesgranaWindow::openPreferences() {
@@ -839,7 +845,8 @@ void DesgranaWindow::openPreferences() {
 
 void DesgranaWindow::checkOutputExists() {
     const QString target = outputPath();
-    m_outputPathLabel->setText("\xe2\x86\x92 " + QDir::toNativeSeparators(target));
+    m_outputPathLabel->setText(QDir::toNativeSeparators(target));
+    m_outputPathLabel->setToolTip(QDir::toNativeSeparators(target));
     m_outputWarningLabel->setVisible(isOccupied(target));
 
     // Warn if the destination volume has less than 2x the expected output size.
@@ -872,18 +879,22 @@ void DesgranaWindow::checkOutputExists() {
 }
 
 void DesgranaWindow::browseOutput() {
-    QFileDialog dlg(this, "Choose where to create the session folder",
-                    QDir::fromNativeSeparators(m_outputParentEdit->text().trimmed()));
+    QFileDialog dlg(this, "Save the session folder", outputPath());
     dlg.setAcceptMode(QFileDialog::AcceptSave);
-    dlg.setFileMode(QFileDialog::Directory);
-    dlg.setOption(QFileDialog::ShowDirsOnly);
+    dlg.setFileMode(QFileDialog::AnyFile);
+    dlg.setLabelText(QFileDialog::FileName, "Folder name:");
+    // The extraction writes into an existing folder, it never replaces it.
     dlg.setOption(QFileDialog::DontConfirmOverwrite);
     if (dlg.exec() != QDialog::Accepted) return;
+
     const QStringList selected = dlg.selectedFiles();
-    if (!selected.isEmpty()) {
-        const QString name = QFileInfo(outputPath()).fileName();
-        m_outputParentEdit->setText(QDir::toNativeSeparators(saveLocation(selected.first(), name)));
-    }
+    if (selected.isEmpty()) return;
+
+    const QFileInfo chosen(selected.first());
+    m_outputParent = chosen.absolutePath();
+    m_folderName = chosen.fileName();
+    m_folderNameEdited = true;
+    checkOutputExists();
 }
 
 void DesgranaWindow::browseSession() {
@@ -899,8 +910,8 @@ void DesgranaWindow::browseSession() {
 
 void DesgranaWindow::startSplit() {
     if (!m_session) return;
-    if (m_outputParentEdit->text().trimmed().isEmpty()) {
-        m_outputParentEdit->setFocus();
+    if (m_outputParent.isEmpty()) {
+        browseOutput();
         return;
     }
 
@@ -989,47 +1000,36 @@ void DesgranaWindow::populateChannelList() {
 
         auto *row  = new QWidget;
         auto *hbox = new QHBoxLayout(row);
-        hbox->setContentsMargins(4, 3, 4, 3);
+        hbox->setContentsMargins(4, 4, 4, 4);
         hbox->setSpacing(8);
 
-        auto *badge = new QLabel;
+        const bool stereo = track.right != 0;
+        const int r = track.right;
+
+        // One dot per channel, two for a pair, right-aligned against the name.
+        auto *dots = new QLabel;
+        const int32_t rgb = desgrana_session_channel_color(m_session.get(), ch);
+        const QString color = rgb < 0 ? QString(kNoColorDot)
+                                      : QColor::fromRgb(static_cast<QRgb>(rgb)).name();
+        dots->setText(QString("<span style=\"color: %1\">%2</span>")
+            .arg(color, stereo ? "\xe2\x97\x8f\xe2\x97\x8f" : "\xe2\x97\x8f"));
+        dots->setTextFormat(Qt::RichText);
+        dots->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        dots->setFixedWidth(QFontMetrics(dots->font()).horizontalAdvance("\xe2\x97\x8f\xe2\x97\x8f") + 4);
+        dots->setToolTip(stereo ? "stereo" : "mono");
+
         auto *name  = new QLabel;
         auto *chNum = new QLabel;
-
-        badge->setFixedWidth(52);
-        badge->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-
         chNum->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-
-        m_badgeLabels[ch] = badge;
         m_chnumLabels[ch] = chNum;
 
-        {
-            QFont mono("Monospace");
-            mono.setStyleHint(QFont::Monospace);
-            mono.setPixelSize(12);
-            badge->setFont(mono);
-            chNum->setFont(mono);
+        QLabel *badge = nullptr;
+        if (stereo) {
+            badge = new QLabel("stereo");
+            m_badgeLabels[ch] = badge;
 
-            // Shift badge/chNum down so their baseline matches the name label's.
-            // The offset is the difference in ascents between the two fonts,
-            // computed from actual font metrics - stable across DPI and font configs.
-            const int ascentDiff = QFontMetrics(name->font()).ascent()
-                                 - QFontMetrics(mono).ascent();
-            if (ascentDiff > 0) {
-                badge->setContentsMargins(0, ascentDiff, 0, 0);
-                chNum->setContentsMargins(0, ascentDiff, 0, 0);
-            }
-        }
-
-        if (track.right != 0) {
-            const int r = track.right;
-
-            badge->setText("stereo");
-            name->setText(track.label.isEmpty() ? QString("ch %1-%2").arg(ch).arg(r) : track.label);
-
-            chNum->setText(QString("ch %1-%2")
-                .arg(ch, 2, 10, QChar('0')).arg(r, 2, 10, QChar('0')));
+            name->setText(track.label.isEmpty() ? QString("ch %1\xe2\x80\x93%2").arg(ch).arg(r) : track.label);
+            chNum->setText(QString("ch %1\xe2\x80\x93%2").arg(ch).arg(r));
 
             row->setProperty("ch",       ch);
             row->setProperty("partner",  0);
@@ -1037,9 +1037,8 @@ void DesgranaWindow::populateChannelList() {
             name->setToolTip("Click to split to mono");
             m_rowWidgets[ch] = row;
         } else {
-            badge->setText("mono");
             name->setText(track.label.isEmpty() ? QString("ch %1").arg(ch) : track.label);
-            chNum->setText(QString("ch %1").arg(ch, 2, 10, QChar('0')));
+            chNum->setText(QString("ch %1").arg(ch));
 
             const int partner = desgrana_session_link_partner(m_session.get(), ch);
             const bool linkable = partner != 0;
@@ -1052,12 +1051,14 @@ void DesgranaWindow::populateChannelList() {
             m_rowWidgets[ch] = row;
         }
 
-
         row->setAttribute(Qt::WA_Hover);
         row->installEventFilter(this);
 
-        hbox->addWidget(badge);
+        hbox->addWidget(dots);
         hbox->addWidget(name, 1);
+        if (badge) {
+            hbox->addWidget(badge);
+        }
         hbox->addWidget(chNum);
 
         vbox->addWidget(row);
@@ -1210,7 +1211,7 @@ void DesgranaWindow::applyDynamicStyles() {
                 .arg(paletteRgba(hoverBorder)));
     }
 
-    // Channel list badge ("mono"/"stereo") and channel number labels.
+    // Channel list "stereo" labels and channel number labels.
     if (!m_badgeLabels.empty()) {
         const QColor wt = pal.color(QPalette::Text);
         const QColor bg = pal.color(QPalette::Base);

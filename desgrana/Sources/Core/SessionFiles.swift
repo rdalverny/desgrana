@@ -39,13 +39,6 @@ public func sessionFolderName(_ name: String) -> String {
     sanitizeChannelName(name)
 }
 
-/// Where to create the session folder, from the folder the user picked. Picking a
-/// folder that already has its name saves into it: ~/Shows/LIVE for "LIVE" gives
-/// ~/Shows, not ~/Shows/LIVE/LIVE.
-public func saveLocation(picked: URL, folderName: String) -> URL {
-    picked.lastPathComponent == folderName ? picked.deletingLastPathComponent() : picked
-}
-
 /// All `.wav` files directly in `dir`, sorted by name.
 func wavFilesInDir(_ dir: URL) -> [URL] {
     guard let contents = try? FileManager.default.contentsOfDirectory(

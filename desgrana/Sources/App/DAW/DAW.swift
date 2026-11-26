@@ -124,10 +124,9 @@ struct DAWButtonsView: View {
     var body: some View {
         VStack(spacing: 4) {
             if !daws.isEmpty {
-                Text("Open in DAW")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 HStack(spacing: 8) {
+                    Text("Open in")
+                        .foregroundStyle(.secondary)
                     ForEach(daws) { daw in
                         Button(daw.name) { open(daw) }
                             .buttonStyle(.bordered)

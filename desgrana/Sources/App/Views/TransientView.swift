@@ -30,43 +30,29 @@ struct TransientView: View {
                         .padding(.top, 8)
                 }
 
-            case .done(let channels, let duration, let extractedMono, let extractedStereo, let silentMono, let silentStereo, let dir):
-                VStack(spacing: 12) {
-                    Spacer(minLength: 8)
+            case .done(_, let duration, let extractedMono, let extractedStereo, let silentMono, let silentStereo, let dir):
+                VStack(spacing: 14) {
+                    Spacer(minLength: 12)
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 40))
+                        .font(.system(size: 44))
                         .foregroundStyle(.green)
                     Text("Extraction complete")
-                        .font(.title3)
-                    VStack(spacing: 3) {
-                        Text("\(channels) ch · \(formatTime(duration))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                        let tracksLabel: (Int, Int) -> String = { stereo, mono in
-                            var parts: [String] = []
-                            if stereo > 0 { parts.append("\(stereo) stereo") }
-                            if mono > 0 { parts.append("\(mono) mono") }
-                            return parts.isEmpty ? "0" : parts.joined(separator: ", ")
-                        }
+                        .font(.title2)
+                    VStack(spacing: 2) {
+                        Text(summary(mono: extractedMono, stereo: extractedStereo, duration: duration))
                         let silent = silentMono + silentStereo
-                        let silentSuffix = silent > 0
-                            ? " · \(tracksLabel(silentStereo, silentMono)) silent ignored" : ""
-                        Text("\(tracksLabel(extractedStereo, extractedMono)) extracted\(silentSuffix)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    HStack(spacing: 12) {
-                        Button("New session") { vm.reset() }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
-                        Button("Reveal in Finder") {
-                            NSWorkspace.shared.open(dir)
-                            vm.quitWhenFinished()
+                        if silent > 0 {
+                            Text("\(silent) silent track\(silent == 1 ? "" : "s") skipped")
                         }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
-                            .keyboardShortcut(.defaultAction)
                     }
+                    .foregroundStyle(.secondary)
+                    Button("Reveal in Finder") {
+                        NSWorkspace.shared.open(dir)
+                        vm.quitWhenFinished()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .keyboardShortcut(.defaultAction)
                     .padding(.top, 4)
                     DAWButtonsView(dir: dir,
                                   duration: duration,
@@ -74,10 +60,15 @@ struct TransientView: View {
                                   markers: vm.lastMarkers,
                                   colors: vm.lastOutputColors,
                                   onLaunched: vm.quitWhenFinished)
-                        .padding(.top, 4)
-                    AnalysisStatusView()
-                        .padding(.top, 4)
-                    Spacer(minLength: 8)
+                    HStack {
+                        AnalysisStatusView()
+                        Spacer()
+                        Button("New session \u{203A}") { vm.reset() }
+                            .buttonStyle(.link)
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+                    Spacer(minLength: 12)
                 }
 
             case .error(let msg):
@@ -99,6 +90,20 @@ struct TransientView: View {
             }
         }
     }
+}
+
+/// "7 tracks (2 stereo, 5 mono) · 43 min 33 s".
+private func summary(mono: Int, stereo: Int, duration: Double) -> String {
+    let tracks = mono + stereo
+    var kinds: [String] = []
+    if stereo > 0 {
+        kinds.append("\(stereo) stereo")
+    }
+    if mono > 0 {
+        kinds.append("\(mono) mono")
+    }
+    let detail = kinds.isEmpty ? "" : " (\(kinds.joined(separator: ", ")))"
+    return "\(tracks) track\(tracks == 1 ? "" : "s")\(detail) · \(formatDuration(duration))"
 }
 
 /// Progress, then outcome, of the recording analysis. Empty when it is off.
@@ -129,8 +134,10 @@ private struct AnalysisStatusView: View {
             Button {
                 NSWorkspace.shared.open(report)
             } label: {
-                Text(warnings == 0 ? "Diagnostics: all OK" : "Diagnostics: \(warnings) warning\(warnings == 1 ? "" : "s")")
+                Text((warnings == 0 ? "Diagnostics: all OK" : "Diagnostics: \(warnings) warning\(warnings == 1 ? "" : "s")")
+                     + " \u{203A}")
             }
+            .buttonStyle(.link)
             .help("Open the diagnostics report")
 
         case .failed(let message):

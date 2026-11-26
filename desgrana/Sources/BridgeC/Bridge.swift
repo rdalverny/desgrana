@@ -198,6 +198,27 @@ public func desgrana_session_duration(_ handle: UnsafeMutableRawPointer) -> Doub
     return session.sessionInfo?.totalDuration ?? session.inferredDuration ?? 0
 }
 
+/// Take files found, and takes the recorder logged in SE_LOG (0 without it).
+@_cdecl("desgrana_session_takes")
+public func desgrana_session_takes(
+    _ handle: UnsafeMutableRawPointer,
+    _ outFound: UnsafeMutablePointer<Int32>?,
+    _ outExpected: UnsafeMutablePointer<Int32>?
+) {
+    let session = unbox(handle).session
+    outFound?.pointee = Int32(session.takes.count)
+    outExpected?.pointee = Int32(session.sessionInfo?.numTakes ?? 0)
+}
+
+/// Snapshot color of a channel as 0xRRGGBB; -1 when it has none.
+@_cdecl("desgrana_session_channel_color")
+public func desgrana_session_channel_color(_ handle: UnsafeMutableRawPointer, _ channel: Int32) -> Int32 {
+    guard let c = unbox(handle).session.channelColors[Int(channel)] else {
+        return -1
+    }
+    return Int32(c.red) << 16 | Int32(c.green) << 8 | Int32(c.blue)
+}
+
 @_cdecl("desgrana_session_has_snap")
 public func desgrana_session_has_snap(_ handle: UnsafeMutableRawPointer) -> Int32 {
     unbox(handle).session.snapInfo != nil ? 1 : 0

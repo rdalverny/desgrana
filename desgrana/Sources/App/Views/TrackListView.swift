@@ -38,7 +38,7 @@ struct TrackListView: View {
             let nameStr = stereoDisplayName(left: names[pair.left] ?? "", right: names[pair.right] ?? "")
             rows.append(OutputRow(
                 id: pair.left,
-                chLabel: String(format: "ch %02d–%02d", pair.left, pair.right),
+                chLabel: "ch \(pair.left)–\(pair.right)",
                 nameLabel: nameStr,
                 color: colors[pair.left],
                 kind: .stereo(left: pair.left)
@@ -53,7 +53,7 @@ struct TrackListView: View {
                     : .mono
                 rows.append(OutputRow(
                     id: ch,
-                    chLabel: String(format: "ch %02d", ch),
+                    chLabel: "ch \(ch)",
                     nameLabel: names[ch] ?? "",
                     color: colors[ch],
                     kind: kind
@@ -68,33 +68,21 @@ struct TrackListView: View {
             VStack(spacing: 0) {
                 Color.clear.frame(height: 6)
                 ForEach(buildRows()) { row in
-                    HStack(alignment: .lastTextBaseline, spacing: 8) {
-                        Group {
-                            switch row.kind {
-                            case .stereo: Text("stereo")
-                            default:      Text("mono")
-                            }
-                        }
-                        .font(.caption)
-                        .fontDesign(.monospaced)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 46, alignment: .leading)
-                        .padding(.leading, 3)
-                        Circle()
-                            .fill(row.color.map(Color.init) ?? .clear)
-                            .frame(width: 8, height: 8)
-                            .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
+                    HStack(alignment: .center, spacing: 8) {
+                        TrackDots(row: row)
                         Text(row.nameLabel.isEmpty ? row.chLabel : row.nameLabel)
                             .foregroundStyle(row.nameLabel.isEmpty ? .tertiary : .primary)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                        if case .stereo = row.kind {
+                            Text("stereo").foregroundStyle(.secondary)
+                        }
                         Text(row.chLabel)
-                            .font(.caption)
-                            .fontDesign(.monospaced)
+                            .monospacedDigit()
                             .foregroundStyle(.tertiary)
-                            .frame(width: 84, alignment: .trailing)
+                            .frame(width: 64, alignment: .trailing)
                     }
-                    .font(.callout)
-                    .padding(.vertical, 3)
+                    .font(.body)
+                    .padding(.vertical, 4)
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
                             .fill(hoveredGroupIDs.contains(row.id) ? Color.primary.opacity(0.06) : Color.clear)
@@ -128,8 +116,8 @@ struct TrackListView: View {
                     .help({
                         switch row.kind {
                         case .stereo: return "Click to split into two mono channels"
-                        case .monoLinkable(let ch): return "Click to pair with ch\(String(format: "%02d", ch + 1)) as stereo"
-                        case .monoLinkablePrev(let ch): return "Click to pair with ch\(String(format: "%02d", ch - 1)) as stereo"
+                        case .monoLinkable(let ch): return "Click to pair with ch \(ch + 1) as stereo"
+                        case .monoLinkablePrev(let ch): return "Click to pair with ch \(ch - 1) as stereo"
                         case .mono: return ""
                         }
                     }())
@@ -139,7 +127,7 @@ struct TrackListView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .onHover { if !$0 { hoveredGroupIDs = [] } }
         }
-        .frame(maxHeight: 200)
+        .frame(maxHeight: 280)
         .mask(
             LinearGradient(
                 stops: [
@@ -152,6 +140,36 @@ struct TrackListView: View {
                 endPoint: .bottom
             )
         )
+    }
+}
+
+/// One dot per channel: two for a stereo pair. Right-aligned against the name.
+private struct TrackDots: View {
+    let row: OutputRow
+
+    private static let size: CGFloat = 9
+    private static let spacing: CGFloat = 3
+    /// Room for two dots, so names line up whatever the row kind.
+    private static let width = size * 2 + spacing
+
+    private var isStereo: Bool {
+        if case .stereo = row.kind {
+            return true
+        }
+        return false
+    }
+
+    var body: some View {
+        HStack(spacing: Self.spacing) {
+            ForEach(0 ..< (isStereo ? 2 : 1), id: \.self) { _ in
+                Circle()
+                    .fill(row.color.map(Color.init) ?? Color.secondary.opacity(0.3))
+                    .frame(width: Self.size, height: Self.size)
+            }
+        }
+        .frame(width: Self.width, alignment: .trailing)
+        .padding(.leading, 3)
+        .help(isStereo ? "stereo" : "mono")
     }
 }
 
