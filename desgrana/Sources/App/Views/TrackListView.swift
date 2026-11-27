@@ -82,7 +82,7 @@ struct TrackListView: View {
                             .frame(width: 64, alignment: .trailing)
                     }
                     .font(.body)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 2)
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
                             .fill(hoveredGroupIDs.contains(row.id) ? Color.primary.opacity(0.06) : Color.clear)
@@ -148,7 +148,7 @@ private struct TrackDots: View {
     let row: OutputRow
 
     private static let size: CGFloat = 9
-    private static let spacing: CGFloat = 3
+    private static let spacing: CGFloat = -2
     /// Room for two dots, so names line up whatever the row kind.
     private static let width = size * 2 + spacing
 

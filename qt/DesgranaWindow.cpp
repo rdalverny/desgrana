@@ -80,6 +80,8 @@ static QString plural(int count, const QString &noun) {
 
 // Snapshot track colors are 0xRRGGBB; uncolored tracks get a neutral dot.
 static const char *kNoColorDot = "#9E9E9E";
+static const qreal kStereoDotSpacing = -5;  // px, pulls the two dots of a pair together
+static const int kTrackRowMarginV = 2;      // px, above and below each track row
 static const char *kWarningColor = "#FF9500";
 
 // Hidden files such as .DS_Store don't count.
@@ -667,7 +669,7 @@ void DesgranaWindow::showReady() {
 
     populateChannelList();
     const int rows   = static_cast<int>(sessionTracks().size());
-    const int rowH   = QFontMetrics(font()).height() + 12;
+    const int rowH   = QFontMetrics(font()).height() + 2 * kTrackRowMarginV + 4;
     m_channelScroll->setFixedHeight(qMin(rows, 8) * rowH);
 
     // Estimate the bytes the extraction will write: roughly the total size of the
@@ -1000,7 +1002,7 @@ void DesgranaWindow::populateChannelList() {
 
         auto *row  = new QWidget;
         auto *hbox = new QHBoxLayout(row);
-        hbox->setContentsMargins(4, 4, 4, 4);
+        hbox->setContentsMargins(4, kTrackRowMarginV, 4, kTrackRowMarginV);
         hbox->setSpacing(8);
 
         const bool stereo = track.right != 0;
@@ -1014,6 +1016,11 @@ void DesgranaWindow::populateChannelList() {
         dots->setText(QString("<span style=\"color: %1\">%2</span>")
             .arg(color, stereo ? "\xe2\x97\x8f\xe2\x97\x8f" : "\xe2\x97\x8f"));
         dots->setTextFormat(Qt::RichText);
+
+        QFont dotFont = dots->font();
+        dotFont.setLetterSpacing(QFont::AbsoluteSpacing, kStereoDotSpacing);
+        dots->setFont(dotFont);
+
         dots->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         dots->setFixedWidth(QFontMetrics(dots->font()).horizontalAdvance("\xe2\x97\x8f\xe2\x97\x8f") + 4);
         dots->setToolTip(stereo ? "stereo" : "mono");
@@ -1125,7 +1132,7 @@ void DesgranaWindow::handleChannelRowClick(QWidget *row) {
     populateChannelList();
 
     const int rows   = static_cast<int>(sessionTracks().size());
-    const int rowH   = QFontMetrics(font()).height() + 12;
+    const int rowH   = QFontMetrics(font()).height() + 2 * kTrackRowMarginV + 4;
     m_channelScroll->setFixedHeight(qMin(rows, 8) * rowH);
     adjustSize();
 }
