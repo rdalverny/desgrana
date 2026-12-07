@@ -50,6 +50,9 @@ done
 %{_datadir}/icons/hicolor/*/apps/desgrana.png
 
 %changelog
+* Mon Dec 07 2026 Romain d'Alverny <rwx@romaindalverny.com> - 1.14.0-1
+- Release 1.14.0.
+
 * Mon Oct 12 2026 Romain d'Alverny <rwx@romaindalverny.com> - 1.13.0-1
 - Release 1.13.0.
 

@@ -1,5 +1,42 @@
 # Changelog
 
+## [1.14.0] - 2026-12-07
+
+Features:
+
+- Color tracks after the Wing snapshot channel colors
+  (REAPER and Ardour only).
+- Clearer choice of the destination folder;
+  an extraction never overwrites its input files.
+- Ardour export rewritten (format 7002): WAVs are copied into the session,
+  so it survives moving the folder.
+- Cancel an extraction (button in the app, Ctrl-C in the CLI exits with
+  code 130); a failed or cancelled extraction removes its files.
+- Quit the app once the folder is revealed or a DAW opens the session.
+- Optional, experimental analysis of the recording (off by default),
+  in the app and the CLI; released early for feedback.
+- Lighter session and completion screens: duration and files under the
+  session name, one or two color dots per track for mono or stereo,
+  larger text.
+
+
+Fixes & internal:
+
+- Sanitize control characters and reserved names in output filenames.
+- Suffix duplicate short filenames with their channel numbers.
+- Don't write output file for a silent track.
+- Reject takes whose sample format differs from the first one.
+- Keep the source `bext` Description.
+- Name the file and the system reason on write errors.
+- `--dry-run` file list follows `--short-names`.
+- C bridge: opaque Session handle driving the Qt UI (fixes `_L`/`_R` after
+  unlinking, stereo labels, markers, 64-channel limit, hardware pairs of
+  hand-loaded snaps).
+- CI: pinned actions, Dependabot, job timeouts, concurrency checks;
+  DMG built without Finder;
+  releases publish only the current version's changelog.
+
+
 ## [1.13.0] — 2026-10-12
 
 Windows:

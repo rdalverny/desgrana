@@ -3,8 +3,8 @@ canonical_base = "https://romaindalverny.com"
 site_name      = "Romain d'Alverny"
 author_url     = "https://romaindalverny.com/"
 
-version       = "1.13.0"
-download_date = "2026-10-12"
+version       = "1.14.0"
+download_date = "2026-12-07"
 
 macos_req   = "13+"
 linux_req   = "Debian 12+, Ubuntu 24+, Fedora 41+"
@@ -14,9 +14,9 @@ macos_ext   = ".dmg"
 linux_ext   = ".deb / .rpm"
 windows_ext = ".exe"
 
-dmg_url      = "https://github.com/rdalverny/desgrana/releases/download/v1.13.0/Desgrana-1.13.0.dmg"
+dmg_url      = "https://github.com/rdalverny/desgrana/releases/download/v1.14.0/Desgrana-1.14.0.dmg"
 linux_url    = "https://github.com/rdalverny/desgrana/releases/latest"
-windows_url  = "https://github.com/rdalverny/desgrana/releases/download/v1.13.0/desgrana-1.13.0-setup.exe"
+windows_url  = "https://github.com/rdalverny/desgrana/releases/download/v1.14.0/desgrana-1.14.0-setup.exe"
 releases_url = "https://github.com/rdalverny/desgrana/releases"
 github_url   = "https://github.com/rdalverny/desgrana"
 

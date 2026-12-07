@@ -1,5 +1,5 @@
 {
-  "version": "1.13.0",
-  "notes": "Windows build tested, nearby snapshot suggestion, extraction performance in JSON report, optional update check",
-  "url": "https://github.com/rdalverny/desgrana/releases/tag/v1.13.0"
+  "version": "1.14.0",
+  "notes": "Better DAW export; Wing channel colors; experimental post-extraction analysis report; and more.",
+  "url": "https://github.com/rdalverny/desgrana/releases/tag/v1.14.0"
 }
