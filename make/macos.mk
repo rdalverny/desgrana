@@ -99,7 +99,7 @@ notarize: package
 		rm -f "$(DMG)"; \
 	fi; exit $$st' EXIT; \
 	echo "→ Submitting $(DMG) to Apple notary service..."; \
-	out=$$(xcrun notarytool submit "$(DMG)" $(NOTARY_AUTH) --wait 2>&1); \
+	out=$$(xcrun notarytool submit "$(DMG)" $(NOTARY_AUTH) --wait 2>&1) || true; \
 	echo "$$out"; \
 	echo "$$out" | grep -q "status: Accepted" \
 		|| { echo "Notary service did not return status: Accepted."; exit 1; }; \
