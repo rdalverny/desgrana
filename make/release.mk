@@ -6,6 +6,11 @@ preflight:
 	 git fetch --quiet origin; \
 	 [ "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/main)" ] \
 	   || fail "HEAD is not origin/main - push or pull first."; \
+	 SHA=$$(git rev-parse HEAD); \
+	 CI=$$(gh run list --repo $(GITHUB_REPO) --workflow build.yml --commit $$SHA \
+	   --limit 1 --json conclusion -q '.[0].conclusion'); \
+	 [ "$$CI" = "success" ] \
+	   || fail "build.yml on HEAD ($$SHA): $${CI:-no run} - run make ci first."; \
 	 grep -Eq "^## \[$(VERSION)\] (-|—) [0-9]{4}-[0-9]{2}-[0-9]{2}" CHANGELOG.md \
 	   || fail "CHANGELOG.md has no dated $(VERSION) entry."; \
 	 grep -q '^version *= *"$(VERSION)"' web/i18n/common.toml \
