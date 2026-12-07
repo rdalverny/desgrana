@@ -82,6 +82,7 @@ static QString plural(int count, const QString &noun) {
 static const char *kNoColorDot = "#9E9E9E";
 static const qreal kStereoDotSpacing = -5;  // px, pulls the two dots of a pair together
 static const int kTrackRowMarginV = 2;      // px, above and below each track row
+static const int kVisibleTrackRows = 10;
 static const char *kWarningColor = "#FF9500";
 
 // Hidden files such as .DS_Store don't count.
@@ -670,7 +671,7 @@ void DesgranaWindow::showReady() {
     populateChannelList();
     const int rows   = static_cast<int>(sessionTracks().size());
     const int rowH   = QFontMetrics(font()).height() + 2 * kTrackRowMarginV + 4;
-    m_channelScroll->setFixedHeight(qMin(rows, 8) * rowH);
+    m_channelScroll->setFixedHeight(qMin(rows, kVisibleTrackRows) * rowH);
 
     // Estimate the bytes the extraction will write: roughly the total size of the
     // source WAV takes (splitting reorganizes the same samples into per-channel files).
@@ -1133,7 +1134,7 @@ void DesgranaWindow::handleChannelRowClick(QWidget *row) {
 
     const int rows   = static_cast<int>(sessionTracks().size());
     const int rowH   = QFontMetrics(font()).height() + 2 * kTrackRowMarginV + 4;
-    m_channelScroll->setFixedHeight(qMin(rows, 8) * rowH);
+    m_channelScroll->setFixedHeight(qMin(rows, kVisibleTrackRows) * rowH);
     adjustSize();
 }
 

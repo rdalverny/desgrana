@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Romain d'Alverny
 // SPDX-License-Identifier: MIT
+import AppKit
 import SwiftUI
 import DesgranaCore
 
@@ -25,6 +26,16 @@ struct RowCursorModifier: ViewModifier {
 struct TrackListView: View {
     @EnvironmentObject private var vm: SplitViewModel
     @State private var hoveredGroupIDs: Set<Int> = []
+
+    private static let visibleRows = 10
+    private static let rowPadding: CGFloat = 2
+    private static let listInset: CGFloat = 6
+
+    private static var maxListHeight: CGFloat {
+        let font = NSFont.preferredFont(forTextStyle: .body)
+        let line = NSLayoutManager().defaultLineHeight(for: font)
+        return CGFloat(visibleRows) * (line + 2 * rowPadding) + 2 * listInset
+    }
 
     private func buildRows() -> [OutputRow] {
         let pairs          = vm.effectivePairs
@@ -66,7 +77,7 @@ struct TrackListView: View {
     var body: some View {
         ScrollView(.vertical) {
             VStack(spacing: 0) {
-                Color.clear.frame(height: 6)
+                Color.clear.frame(height: Self.listInset)
                 ForEach(buildRows()) { row in
                     HStack(alignment: .center, spacing: 8) {
                         TrackDots(row: row)
@@ -82,7 +93,7 @@ struct TrackListView: View {
                             .frame(width: 64, alignment: .trailing)
                     }
                     .font(.body)
-                    .padding(.vertical, 2)
+                    .padding(.vertical, Self.rowPadding)
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
                             .fill(hoveredGroupIDs.contains(row.id) ? Color.primary.opacity(0.06) : Color.clear)
@@ -122,12 +133,12 @@ struct TrackListView: View {
                         }
                     }())
                 }
-                Color.clear.frame(height: 6)
+                Color.clear.frame(height: Self.listInset)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .onHover { if !$0 { hoveredGroupIDs = [] } }
         }
-        .frame(maxHeight: 280)
+        .frame(maxHeight: Self.maxListHeight)
         .mask(
             LinearGradient(
                 stops: [
