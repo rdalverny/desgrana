@@ -12,6 +12,7 @@ import shutil
 import signal
 import struct
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -374,6 +375,7 @@ INTERRUPTED_EXIT = 128 + signal.SIGINT      # shell convention for a SIGINT exit
 INTERRUPT_DATA_BYTES = 1536 << 20           # long enough to still run when interrupted
 INTERRUPT_SIGNAL_BYTES = 2 << 20            # opens the outputs in the first block
 INTERRUPT_WAIT_SEC = 20
+WINDOWS = "win32"
 
 
 def run_cli_interrupt_test(binary: str) -> int:
@@ -381,6 +383,11 @@ def run_cli_interrupt_test(binary: str) -> int:
     print(f"\n{'=' * 60}")
     print("  CLI: Ctrl-C during a split")
     print(f"{'=' * 60}\n")
+
+    # Popen.send_signal cannot deliver SIGINT on Windows.
+    if sys.platform == WINDOWS:
+        print("  SKIP  SIGINT cannot be sent on Windows")
+        return 0
 
     with tempfile.TemporaryDirectory() as tmp:
         # Sparse 2-channel 16-bit WAV: a signal at the start, zeros not stored on disk.
