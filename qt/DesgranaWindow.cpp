@@ -87,7 +87,13 @@ static const char *kWarningColor = "#FF9500";
 
 // Hidden files such as .DS_Store don't count.
 static bool isOccupied(const QString &dir) {
-    return !QDir(dir).isEmpty(QDir::AllEntries | QDir::NoDotAndDotDot);
+    const QStringList entries = QDir(dir).entryList(QDir::AllEntries | QDir::NoDotAndDotDot);
+    for (const QString &name : entries) {
+        if (!name.startsWith('.')) {
+            return true;
+        }
+    }
+    return false;
 }
 
 static QString dropZoneErrorStyle() {

@@ -31,7 +31,7 @@ public func isOccupied(_ dir: URL) -> Bool {
         at: dir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
     ) else { return false }
 
-    return !contents.isEmpty
+    return contents.contains { !$0.lastPathComponent.hasPrefix(".") }
 }
 
 /// Name of the folder created for a session, safe for a filename: "Live at Paris" -> "Live_at_Paris".
