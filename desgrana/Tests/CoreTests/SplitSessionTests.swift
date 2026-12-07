@@ -159,6 +159,8 @@ final class SplitSessionTests: XCTestCase {
         XCTAssertEqual(left.filter { $0.hasSuffix(".wav") }, [])
     }
 
+    // POSIX permissions and rlimit have no Windows equivalent.
+    #if !os(Windows)
     // An output that cannot be created names the file and keeps the system's reason.
     func testUncreatableOutputKeepsSystemReason() throws {
         let dir = try tmpDir()
@@ -212,4 +214,5 @@ final class SplitSessionTests: XCTestCase {
             XCTAssertTrue(message.contains(String(cString: strerror(EFBIG))), message)
         }
     }
+    #endif
 }
