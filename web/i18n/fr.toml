@@ -1,21 +1,43 @@
 # Français
 
 [meta]
-title = "Desgrana - Extraire un multipiste Behringer Wing/X32 en pistes nommées"
+title = "Desgrana - Éclater une session multipiste Behringer Wing/X32 en pistes nommées"
 keywords = "desgrana, multipiste, demux, extraction, Behringer Wing, Wing Rack, Wing Compact, Behringer X32, Midas M32, WAV, enregistrement live, enregistrement concert, session, extraction audio, séparer pistes, post-production, Logic Pro, Reaper, DAW, open source, macOS, linux"
-description = "Application gratuite pour macOS et Linux qui extrait les enregistrements multipistes Behringer Wing et X32 en pistes WAV séparées et nommées, prêtes à l'emploi dans un DAW. Open source, licence MIT."
+description = "Application gratuite pour macOS, Linux et Windows qui éclate les sessions multipistes Behringer Wing et X32 en pistes WAV nommées, prêtes à mixer dans votre DAW. Open source, licence MIT."
 og_title = "Desgrana - Extracteur multipiste Behringer Wing/X32"
 
 jsonld_description = "Extrait les enregistrements multipistes WAV Behringer Wing/X32 en pistes mono ou stéréo séparées et nommées, prêtes pour n'importe quel DAW."
 
 [hero]
 title_main = "Desgrana"
-tagline    = "Convertir un WAV multipiste en plusieurs fichiers nommés par piste, prêts pour votre DAW."
+tagline    = "Éclatez votre <abbr title=\"la session, pas la console !\">session</abbr> multipiste Behringer Wing ou X32<br>en pistes nommées, prêtes à mixer"
+subline    = "Gère aussi d'autres WAV multipistes"
+
+[files]
+in_heading  = "Vous déposez"
+in_html = '''<li><code>6A3F2B10/</code> <span>dossier de session de la carte</span>
+          <ul>
+            <li><code>&nbsp;SE_LOG.BIN</code></li>
+            <li><code>&nbsp;00000001.WAV</code></li>
+            <li><code>(00000002.WAV)</code></li>
+            <li><code>&nbsp;Gig.snap</code></li>
+          </ul>
+        </li>'''
+out_heading = "Vous obtenez"
+out_html = '''<li><code>Gig/</code> <span>un dossier</span>
+          <ul>
+            <li><code>KICK.wav</code> <span>mono</span></li>
+            <li><code>SNARE.wav</code> <span>mono</span></li>
+            <li><code>VOX.wav</code> <span>mono</span></li>
+            <li><code>OH.wav</code> <span>paire stéréo</span></li>
+            <li><code>markers.mid</code></li>
+          </ul>
+        </li>'''
 
 [download]
 title = "Télécharger Desgrana"
 meta  = '''version {v}, {date} &nbsp;·&nbsp; <a href="#changelog">Nouveautés</a>'''
-windows_note = "Installeur non signé, <a href='https://github.com/rdalverny/desgrana/issues/17'>vos retours ici</a>"
+windows_note = "Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur Informations complémentaires, puis Exécuter quand même. <a href='https://github.com/rdalverny/desgrana/issues/17'>Vos retours ici</a>."
 
 [support]
 free = "Desgrana reste gratuit et Open Source."
@@ -23,33 +45,29 @@ lead = "S'il vous fait gagner du temps, vous pouvez soutenir son développement 
 via = "via"
 or = "ou"
 alt = '''via une cassette/CD/vinyle de ce pour quoi vous l'avez utilisé, ou... une carte postale&nbsp;!
-      (<a href="mailto:contact+desgranasupport@romaindalverny.com?subject=Carte%20postale">demandez-moi l'adresse</a>).'''
-
-[situation]
-heading = "La situation"
-paragraphs = [
-  "Quand une Behringer Wing ou X32 enregistre une session multipiste (via une carte W-Live ou X-Live), elle écrit un seul WAV multicanal entrelacé : un fichier, tous vos canaux.",
-  "La plupart des DAW (Logic Pro, Pro Tools, Ableton Live) l'importent comme un simple fichier stéréo ; Reaper sait l'éclater en pistes séparées, mais elles ressortent numérotées et sans nom.",
-  "Desgrana lit ce fichier, sépare chaque canal en une piste mono ou stéréo, récupère les noms de canaux depuis le snapshot de votre console, et dépose le tout dans un dossier que votre DAW peut charger immédiatement.",
-]
+      (<a href="mailto:contact@romaindalverny.com?subject=Carte%20postale">demandez-moi l'adresse</a>).'''
 
 [features]
 heading = "Avec Desgrana"
 items = [
-  "Déposez le dossier de la session, cliquez : c'est prêt.",
-  "Le son de chaque piste reste intact&nbsp;: pas de conversion, pas de rééchantillonnage.",
-  "Les noms des pistes et les paires stéréo sont récupérés et appliqués automatiquement.",
-  "Seules les pistes réellement enregistrées apparaissent.",
-  "Les sessions longues sur plusieurs fichiers (de 4 Go) sont réarrangées en pistes continues.",
-  "Les marqueurs de session sont également récupérés (chunks cue dans le WAV ou fichier MIDI).",
-  "Ça fonctionne aussi avec n'importe quel autre WAV multipiste.",
+  "Déposez le dossier de session, cliquez, vos pistes sont prêtes à mixer.",
+  "Pas de conversion, pas de rééchantillonnage, le son de chaque piste reste intact.",
+  "Les noms de canaux et les paires stéréo du snapshot de la console (KICK, SNARE, VOX…) sont récupérés automatiquement.",
+  "Vérifiez les paires stéréo d'un clic avant l'extraction.",
+  "Les canaux silencieux sont ignorés.",
+  "Les sessions longues en plusieurs fichiers sont recollées en une seule prise.",
+  "Les marqueurs posés pendant l'enregistrement apparaissent dans votre DAW.",
+  "Ouvrez le résultat directement dans Logic Pro (macOS), Reaper, Ardour ou Audacity.",
+  "Les pistes gardent les couleurs des canaux de la Wing dans Reaper et Ardour.",
+  "Vérification optionnelle et expérimentale de l'enregistrement : saturation, décrochages, ronflette, problèmes de phase et de polarité, avec des gains de départ suggérés.",
+  "Déposez n'importe quel autre WAV multipiste : ça fonctionne aussi.",
 ]
 
 [help]
-heading = "Support"
-intro_html = '''En cas d'erreur,
+heading = "Aide"
+intro_html = '''Si besoin,
       vous pouvez <a href="https://github.com/rdalverny/desgrana/issues/new">ouvrir un ticket sur GitHub</a>
-      ou <a href="mailto:contact+desgranasupport@romaindalverny.com?subject=Support%20Desgrana">m'écrire directement</a>.'''
+      ou <a href="mailto:contact@romaindalverny.com?subject=Support%20Desgrana">m'écrire directement</a>.'''
 outro_html = 'Code source sur <a href="https://github.com/rdalverny/desgrana">GitHub</a>.'
 
 [faq]
@@ -67,22 +85,36 @@ a_html = '''
 
 [[faq.items]]
 q = "Ai-je besoin du fichier <code>.snap</code> ou <code>SE_LOG.bin</code> ?"
-a_html = '''<p>Non. Sans eux, Desgrana extrait quand même chaque voie en fichier mono numéroté.</p>
-        <p>Avec, vous avez plus : <code>SE_LOG.bin</code> apporte les marqueurs et le nombre exact
-        de pistes ; le snapshot (<code>.snap</code> Wing / <code>.scn</code> X32) nomme les pistes et
-        détecte les paires stéréo. Déposez l'un ou l'autre dans le dossier de session, il est
-        récupéré automatiquement.</p>'''
+a_html = '''<p>Non. Sans eux, Desgrana extrait quand même chaque canal en fichier mono numéroté.</p>
+        <p><code>SE_LOG.bin</code> contient vos marqueurs de session, si vous les utilisez.
+        Il est écrit sur la carte à côté de l'enregistrement.</p>
+        <p>Le snapshot (<code>.snap</code> Wing / <code>.scn</code> X32) nomme les pistes et trouve
+        les paires stéréo. Voir <a href="#snapshot">où le récupérer</a>.</p>'''
+
+[[faq.items]]
+id = "snapshot"
+q = "Où récupérer le fichier snapshot ?"
+a_html = '''<p>Il n'est pas sur la carte d'enregistrement :
+        enregistrez-le depuis la console sur une clé USB séparée.</p>
+        <p>Wing&nbsp;: LIBRARY → SNAP, choisissez la clé USB, Save.<br>
+        X32&nbsp;/&nbsp;M32&nbsp;: écran Scenes, enregistrez la scène sur USB.</p>
+        <p>Puis placez le fichier <code>.snap</code> / <code>.scn</code> dans
+        ou à côté du dossier de session.</p>'''
+
+[[faq.items]]
+q = "De combien d'espace disque ai-je besoin ?"
+a_html = '''<p>Environ deux fois la taille de l'enregistrement. Les pistes occupent autant de place que
+        les fichiers WAV d'origine, puisque rien n'est converti. Ouvrir dans Ardour ajoute une copie
+        de plus dans sa session.</p>'''
 
 [[faq.items]]
 q = "Les marqueurs de session sont-ils conservés ?"
-a_html = '''<p>Oui. Intégrés en chunks <code>cue</code> dans chaque WAV et exportés en fichier MIDI
-        (plus CSV et texte).
-        Importez le MIDI : ils se placent au bon endroit dans votre DAW,
-        quel que soit le tempo du projet.</p>'''
+a_html = '''<p>Oui. Desgrana les écrit dans chaque piste et dans un fichier MIDI.
+        Importez ce fichier MIDI dans votre DAW : ils se placent au bon endroit.</p>'''
 
 [[faq.items]]
 q = "Est-ce que ça envoie des données en ligne ?"
-a_html = '''<p>Non, ça fonctionne en local, sur votre machine.</p>
+a_html = '''<p>Non. Tout se passe sur votre ordinateur.</p>
         <p>La seule requête sortante
           est une vérification de mise à jour une fois par mois,
           que vous pouvez désactiver dans les réglages de l'application.</p>'''
@@ -90,7 +122,7 @@ a_html = '''<p>Non, ça fonctionne en local, sur votre machine.</p>
 [[faq.items]]
 q = "Puis-je renommer les pistes avant de les extraire ?"
 a_html = '''<p>Les noms viennent du snapshot de la console. Corrigez-les sur la console, ou dans
-      votre DAW après import. Desgrana ne fait que découper la session pour la rendre digeste.</p>'''
+      votre DAW après import. Desgrana éclate la session, il ne l'édite pas.</p>'''
 
 [[faq.items]]
 q = "J'enregistre directement dans Reaper depuis ma console, ai-je besoin de Desgrana ?"
@@ -102,103 +134,22 @@ a_html = '''<p>Pas pour cette session-là : Reaper enregistre les pistes individ
 [[faq.items]]
 q = "Une autre question ?"
 a_html = '''N'hésitez pas à me contacter sur GitHub ou par e-mail :
-        voir la <a href="#support">section Support</a> ci-dessus.'''
+        voir la <a href="#support">section Aide</a> ci-dessus.'''
 
 [changelog]
 heading = "Nouveautés"
 earlier = "Versions précédentes"
 
 [[changelog.items]]
-version = "1.13.0"
-date = "12 octobre 2026"
-notes_html = '''Build Windows testé sur de vraies machines, avec une fenêtre de préférences partagée avec Linux.<br>
-          Propose un snapshot console trouvé près du dossier de session.<br>
-          Le rapport JSON inclut les performances d'extraction.<br>
-          La vérification des mises à jour est désormais optionnelle sur toutes les plateformes.'''
-
-[[changelog.items]]
-version = "1.12.0"
-date = "21 août 2026"
-notes_html = '''Enregistreur carte Wing Live : les pistes et paires stéréo suivent désormais le routage de l'enregistreur, les sources carte sans nom reçoivent un libellé groupe/index.<br>
-          Rapport d'extraction JSON optionnel (<code>--json</code> en CLI, activable dans l'interface).<br>
-          Build Windows expérimental avec un installeur non signé.<br>
-          Corrections et refactorisation interne.'''
-
-[[changelog.items]]
-version = "1.11.0/1.11.1"
-date = "23/24 juin 2026"
-notes_html = '''Métadonnées intégrées à chaque WAV de sortie : noms de pistes iXML, provenance broadcast (bext), marqueurs cue.<br>
-          Lecture et écriture de fichiers RF64 de plus de 4 Go.<br>
-          Info de build (version, commit, date) affichée dans le panneau À propos.<br>
-          Les paires stéréo aux noms différents gardent les deux noms ; corrections diverses.<br>
-          Corrige la notarisation de l'app macOS.'''
-
-[[changelog.items]]
-version = "1.10.0"
-date = "18 juin 2026"
-notes_html = '''Support des fichiers WAV multicanaux directs, avec noms de pistes iXML.<br>
-          Export de session DAW sous Linux (Reaper, Ardour, Audacity).<br>
-          Avertissement espace disque insuffisant avant extraction.<br>
-          La drop zone de dépôt ouvre aussi un sélecteur de fichier/dossier.'''
-
-[[changelog.items]]
-version = "1.9.0"
-date = "28 mai 2026"
-notes_html = "Nouvelle logique de paires stéréo. Changement cassant : suppression du flag autoStereo."
-
-[[changelog.items]]
-version = "1.8.1"
-date = "26 mai 2026"
-notes_html = "Détection correcte des paires stéréo USB de la Wing."
-
-[[changelog.items]]
-version = "1.8"
-date = "13 mai 2026"
-notes_html = '''Linux : interface (Qt) et CLI, packagées en .deb (amd64/arm64) et .rpm (x86_64/aarch64).<br>
-          Support X32/M32 expérimental.<br>
-          Avertissement si le dossier de sortie existe déjà.'''
-
-[[changelog.items]]
-version = "1.7"
-date = "8 mai 2026"
-notes_html = '''Interface simplifiée.<br>
-          Noms de fichiers courts et auto-stéréo activés par défaut.<br>
-          Fenêtre de préférences (⌘,) : dossier de sortie, style de nommage,
-          intervalle de vérification des mises à jour (hebdomadaire / mensuel / 6 mois).<br>
-          CLI : flags <code>--auto-stereo</code> et <code>--short-names</code> ;
-          extrait toutes les pistes en mono par défaut.'''
-
-[[changelog.items]]
-version = "1.6.5"
-date = "2 mai 2026"
-notes_html = '''Première version publique sur GitHub.<br>
-          Site déplacé vers romaindalverny.com.'''
-
-[[changelog.items]]
-version = "1.6"
-date = "24 avr. 2026"
-notes_html = '''Extraction byte-exact - aucune conversion, aucune perte de précision quelle que soit la profondeur de bits.<br>
-          Installeur DMG.<br>
-          Vérification silencieuse des mises à jour.<br>
-          Ouvre la session extraite directement dans Logic Pro ou Reaper.'''
-
-[[changelog.items]]
-version = "1.5"
-date = "21 avr. 2026"
-notes_html = '''Dossier de sortie sur le Bureau par défaut (configurable).<br>
-          Nom de session auto-détecté et éditable.<br>
-          Option de nom de fichier court (<code>KICK.wav</code> au lieu de <code>Session_ch01_KICK.wav</code>).<br>
-          Édition manuelle des paires stéréo avant export.<br>
-          Correction de la détection des paires stéréo depuis le snapshot Wing.'''
-
-[[changelog.items]]
-version = "1.2 – 1.4"
-date = "18–20 avr. 2026"
-notes_html = '''Séparation des sessions multicanal en pistes individuelles.<br>
-          Export de marqueurs : chunks cue WAV, CSV, fichier MIDI standard
-          (SMF type 0, SMPTE 25 fps ; s'importe dans Logic Pro).<br>
-          Support SE_LOG.bin et snapshot Wing, glisser-déposer.<br>
-          Interface plus propre. Détail du résultat affiché après export.'''
+version = "1.14.0"
+date = "7 décembre 2026"
+notes_html = '''Les pistes gardent les couleurs des canaux de la Wing dans Reaper et Ardour.<br>
+          Vérification optionnelle et expérimentale de l'enregistrement : saturation, décrochages, ronflette, problèmes de phase et de polarité, avec des gains de départ suggérés.<br>
+          Annulez une extraction à tout moment : aucun fichier à moitié écrit ne reste.<br>
+          Les sessions Ardour fonctionnent toujours après déplacement du dossier.<br>
+          Choix plus clair de la destination des pistes ; l'enregistrement d'origine n'est jamais écrasé.<br>
+          Deux canaux portant le même nom ne s'écrasent plus.<br>
+          Écrans allégés : durée et fichiers d'un coup d'œil, un point par piste mono, deux par piste stéréo.'''
 
 [footer]
 text = '''Desgrana &nbsp;·&nbsp;

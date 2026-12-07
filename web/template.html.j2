@@ -59,10 +59,42 @@
 .title-row { display: flex; justify-content: center; align-items: center; gap: 32px; }
 .title-row h1 { margin: 0; }
 .wrap > header .hero { margin-top: 32px; }
+.hero { font-size: 1.4rem; }
+.hero-sub { margin-top: 1rem; font-size: 1rem; color: var(--muted); }
+
+.files {
+  max-width: var(--max);
+  margin: 32px auto;
+  padding: 0 24px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.files h3 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 600; }
+.files ul { list-style: none; margin: 0; padding: 0; font-size: 1rem; }
+.files code { font-family: "SF Mono", ui-monospace, monospace; font-size: .95rem; }
+.files li span { color: var(--muted); }
+.files > div > ul > li > code { font-weight: 600; }
+.files > div > ul > li > span { margin-left: .6em; }
+
+.files li > ul {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 1.2em;
+  row-gap: 4px;
+  margin: 8px 0 0 .4em;
+  padding-left: 1.1em;
+  border-left: 1px solid var(--border);
+}
+.files li li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+
+@media (max-width: 520px) {
+  .files { grid-template-columns: 1fr; }
+}
 
 .downloads { max-width: var(--max); margin: 0 auto; padding: 0 24px 8px; text-align: center; }
-.downloads h2 { margin: 0; font-size: 1.8rem; }
-.download-meta { margin: 4px 0 20px; font-size: .82rem; color: var(--muted); }
+.downloads h2 { margin: 0; font-size: 2rem; }
+.download-meta { margin: 4px 0 20px; font-size: .9rem; color: var(--muted); }
 .download-meta a { color: var(--muted); }
 
 /* Buttons share row 1 (equal height); the Windows note sits in row 2 under them. */
@@ -86,9 +118,9 @@
   transition: border-color .15s, color .15s;
 }
 .btn-download:hover { border-color: var(--accent); color: var(--accent); }
-.btn-ext { margin-top: auto; padding-top: 6px; font-size: .7rem; font-weight: 400; color: var(--muted); }
-.btn-os { font-size: 1.5rem; }
-.btn-req, .dl-note { font-size: .78rem; font-weight: 400; color: var(--muted); }
+.btn-ext { margin-top: auto; padding-top: 6px; font-size: .9rem; font-weight: 400; color: var(--muted); }
+.btn-os { font-size: 1.6rem; }
+.btn-req, .dl-note { font-size: .9rem; font-weight: 400; color: var(--muted); }
 .dl-note { grid-column: 3; margin: 6px 0 0; }
 .dl-note a { color: var(--muted); }
 
@@ -122,7 +154,7 @@
 .features { list-style: disc; padding-left: 1.2em; display: grid; gap: 8px; }
 .features-note { font-size: .82rem; color: var(--muted); margin-top: 16px; }
 
-video { display: block; max-width: 100%; height: auto; margin: 64px auto 0; border-radius: 6px; }
+video { display: block; max-width: 100%; height: auto; margin: 32px auto 64px; border-radius: 6px; }
 
 .faq dd { font-size: 1rem; }
 .faq dd table { border-collapse: collapse; margin-top: .35rem; }
@@ -150,14 +182,36 @@ video { display: block; max-width: 100%; height: auto; margin: 64px auto 0; bord
       <h1>{{ hero.title_main }}</h1>
     </div>
     <p class="hero">{{ hero.tagline }}</p>
+    {% if hero.subline %}
+      <p class="hero-sub">{{ hero.subline }}</p>
+    {% endif %}
+  </header>
 
+  {% if files %}
+  <div class="files">
+    <div>
+      <h3>{{ files.in_heading }}</h3>
+      <ul>
+        {{ files.in_html }}
+      </ul>
+    </div>
+    <div>
+      <h3>{{ files.out_heading }}</h3>
+      <ul>
+        {{ files.out_html }}
+      </ul>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="demo">
     <video
       src="{{ asset_prefix }}demo.mp4"
       poster="{{ asset_prefix }}demo.jpg"
       muted loop playsinline
       preload="none"
       controls></video>
-  </header>
+  </div>
 
   <div class="downloads">
     <h2>{{ download.title }}</h2>
@@ -183,12 +237,6 @@ video { display: block; max-width: 100%; height: auto; margin: 64px auto 0; bord
       </a>
       <p class="dl-note">{{ download.windows_note }}</p>
     </div>
-  </div>
-
-  <div class="section">
-    {% for p in situation.paragraphs %}
-      <p>{{ p }}</p>
-    {% endfor %}
   </div>
 
   <div class="section">

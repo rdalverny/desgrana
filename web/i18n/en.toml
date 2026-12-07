@@ -3,19 +3,41 @@
 [meta]
 title = "Desgrana - Split Behringer Wing/X32 multitrack WAV into named tracks"
 keywords = "desgrana, Behringer Wing, Wing Rack, Wing Compact, Behringer X32, Midas M32, multitrack, WAV, live recording, concert recording, session, audio extraction, split tracks, post-production, Logic Pro, Reaper, DAW, open source, macOS, linux, debian, ubuntu, fedora, rpm, deb"
-description = "Free app for macOS and Linux to extract Behringer Wing and X32 multitrack recordings into separate named WAV tracks; ready for Logic Pro, Reaper, or any DAW. Open source, MIT license."
+description = "Free app for macOS, Linux and Windows to extract Behringer Wing and X32 multitrack recordings into separate named WAV tracks; ready for Logic Pro, Reaper, or any DAW. Open source, MIT license."
 og_title = "Desgrana - Behringer Wing/X32 multitrack extractor"
 
 jsonld_description = "Extract Behringer Wing/X32 multitrack WAV recordings into separate named mono or stereo tracks, ready for any DAW."
 
 [hero]
 title_main = "Desgrana"
-tagline    = "Extract a multitrack WAV file into separate named, DAW-ready tracks."
+tagline    = "Split your Behringer Wing or X32 multitrack recording<br>into separate named tracks, ready for your DAW"
+subline    = "Also works with other multitrack WAV files"
+
+[files]
+in_heading  = "You drop"
+in_html = '''<li><code>6A3F2B10/</code> <span>session folder from the card</span>
+          <ul>
+            <li><code>&nbsp;SE_LOG.BIN</code></li>
+            <li><code>&nbsp;00000001.WAV</code></li>
+            <li><code>(00000002.WAV)</code></li>
+            <li><code>&nbsp;Gig.snap</code></li>
+          </ul>
+        </li>'''
+out_heading = "You get"
+out_html = '''<li><code>Gig/</code> <span>one folder</span>
+          <ul>
+            <li><code>KICK.wav</code> <span>mono</span></li>
+            <li><code>SNARE.wav</code> <span>mono</span></li>
+            <li><code>VOX.wav</code> <span>mono</span></li>
+            <li><code>OH.wav</code> <span>stereo pair</span></li>
+            <li><code>markers.mid</code> <span>if you set markers</span></li>
+          </ul>
+        </li>'''
 
 [download]
 title = "Download Desgrana"
 meta  = '''version {v}, {date} &nbsp;·&nbsp; <a href="#changelog">See what's new</a>'''
-windows_note = "Unsigned installer, please <a href='https://github.com/rdalverny/desgrana/issues/17'>report any feedback here</a>"
+windows_note = "Windows may show \"Windows protected your PC\": click More info, then Run anyway. <a href='https://github.com/rdalverny/desgrana/issues/17'>Feedback welcome</a>."
 
 [support]
 free = "Desgrana stays free and open source."
@@ -23,33 +45,29 @@ lead = "If it saves you time, you can support its development and maintenance:"
 via = "via"
 or = "or"
 alt = '''via cassette/CD/vinyl records you used it on, or... a postcard!
-      (<a href="mailto:contact+desgranasupport@romaindalverny.com?subject=Postcard">ask me for the address</a>).'''
-
-[situation]
-heading = "The situation"
-paragraphs = [
-  "When a Behringer Wing or X32 records a multitrack session to disk (via a W-Live or X-Live card), it writes a single interleaved multichannel WAV: one file, all your channels.",
-  "Most DAWs (Logic Pro, Pro Tools, Ableton Live) import it as a single stereo file; Reaper can explode it into separate tracks, but they come out numbered and unnamed.",
-  "Desgrana reads that file, splits each channel into its own mono or stereo WAV, picks up the channel names from your console snapshot, and drops everything into a folder your DAW can load immediately.",
-]
+      (<a href="mailto:contact@romaindalverny.com?subject=Postcard">ask me for the address</a>).'''
 
 [features]
 heading = "With Desgrana"
 items = [
-  "Drag and drop your session folder, click, DAW.",
+  "Drag and drop your session folder, click, get DAW-ready tracks.",
   "Your audio comes out exactly as recorded: no conversion, no resampling.",
   "Channel names and stereo pairs from your console snapshot (KICK, SNARE, VOX…) are picked up automatically.",
-  "Only the channels with actual sound show up. No empty tracks.",
+  "Pair or unpair stereo tracks with a click before extracting.",
+  "Silent channels are skipped. No empty tracks.",
   "Long sessions split across several files at the 4 GB limit are stitched back into one continuous track.",
-  "If you used markers in your recording session, they land in your DAW, as cue chunks in the WAV or MIDI file.",
+  "Markers you set while recording show up in your DAW, at the right place.",
+  "Open the result straight in Logic Pro (macOS), Reaper, Ardour or Audacity.",
+  "Tracks keep their Wing channel colors in Reaper and Ardour.",
+  "Optional, experimental recording check: clipping, dropouts, hum, phase and polarity issues, plus suggested starting gains.",
   "Drop any multichannel WAV file and it splits that too.",
 ]
 
 [help]
-heading = "Support"
+heading = "Help"
 intro_html = '''If you hit an error, please get in touch.
       You can either <a href="https://github.com/rdalverny/desgrana/issues/new">open an issue on GitHub</a>
-      or <a href="mailto:contact+desgranasupport@romaindalverny.com?subject=Desgrana%20support">email me directly</a>.'''
+      or <a href="mailto:contact@romaindalverny.com?subject=Desgrana%20support">email me directly</a>.'''
 outro_html = 'Source code available on <a href="https://github.com/rdalverny/desgrana">GitHub</a>.'
 
 [faq]
@@ -67,27 +85,40 @@ a_html = '''
 
 [[faq.items]]
 q = "Do I need the <code>.snap</code> or the <code>SE_LOG.bin</code> file?"
-a_html = '''<p>No, without them Desgrana still extracts every channel as a numbered mono file.</p>
-        <p>They add more: <code>SE_LOG.bin</code> brings the markers and the exact channel count;
-        the snapshot (<code>.snap</code> Wing / <code>.scn</code> X32) names the tracks and detects
-        stereo pairs. Drop either in the session folder and it's picked up automatically.</p>'''
+a_html = '''<p>No. Without them, Desgrana still extracts every channel as a numbered mono file.</p>
+        <p><code>SE_LOG.bin</code> is written on the card next to the recording: it brings your markers.</p>
+        <p>The snapshot (<code>.snap</code> Wing / <code>.scn</code> X32) names the tracks and finds
+        stereo pairs. See <a href="#snapshot">where to get it</a>.</p>'''
+
+[[faq.items]]
+id = "snapshot"
+q = "Where do I get the snapshot file?"
+a_html = '''<p>It is not on the recording card: save it from the console to a USB stick.</p>
+        <p>Wing: LIBRARY → SNAP, choose the USB drive, Save.<br>
+        X32 / M32: Scenes screen, save the scene to USB.</p>
+        <p>Then put the <code>.snap</code> / <code>.scn</code> file in the session folder.</p>'''
+
+[[faq.items]]
+q = "How much disk space do I need?"
+a_html = '''<p>About twice the size of the recording. The tracks take as much space as the
+        original WAV files, since nothing is converted. Opening in Ardour adds one more copy
+        inside its session.</p>'''
 
 [[faq.items]]
 q = "Are session markers preserved?"
-a_html = '''<p>Yes. They're embedded as <code>cue</code> chunks in every WAV and exported as a
-        Standard MIDI File (plus CSV and plain text). Import the MIDI and they land at the
-        right positions in your DAW, whatever the project tempo.</p>'''
+a_html = '''<p>Yes. Desgrana writes them into every track and into a MIDI file.
+        Import that MIDI file in your DAW and they land at the right place.</p>'''
 
 [[faq.items]]
 q = "Does it send any data online?"
-a_html = '''<p>No, it works on your computer.</p>
+a_html = '''<p>No. Everything happens on your computer.</p>
         <p>The only outbound request
           is an update check once a month, that you may disable in the app settings.</p>'''
 
 [[faq.items]]
 q = "Can I rename tracks before extracting them?"
 a_html = '''<p>Names come from the console snapshot. Fix them on the console, or in your DAW after
-      import - Desgrana splits the session, it doesn't edit it.</p>'''
+      import. Desgrana splits the session, it does not edit it.</p>'''
 
 [[faq.items]]
 q = "I record directly into Reaper from my console: do I need Desgrana?"
@@ -99,103 +130,22 @@ a_html = '''<p>Not for that session: Reaper records individual tracks directly, 
 [[faq.items]]
 q = "Have another question?"
 a_html = '''Feel free to reach out on GitHub or by email:
-        see the <a href="#support">Support section</a> above.'''
+        see the <a href="#support">Help section</a> above.'''
 
 [changelog]
 heading = "What's new"
 earlier = "Earlier versions"
 
 [[changelog.items]]
-version = "1.13.0"
-date = "Oct 12 2026"
-notes_html = '''Windows build tested on real machines, with a preferences dialog shared with Linux.<br>
-          Suggests a console snapshot found near the session folder.<br>
-          JSON report includes extraction performance.<br>
-          Update check is now optional on all platforms.'''
-
-[[changelog.items]]
-version = "1.12.0"
-date = "Aug 21 2026"
-notes_html = '''Wing Live card recorder: tracks and stereo pairs now follow the recorder routing, unnamed card sources get a group/index label.<br>
-          Optional JSON extraction report (<code>--json</code> on the CLI, opt-in in the GUI).<br>
-          Experimental Windows build with an unsigned installer.<br>
-          Fixes and internal refactoring.'''
-
-[[changelog.items]]
-version = "1.11.0/1.11.1"
-date = "Jun 23 2026"
-notes_html = '''Embed metadata in every output WAV: iXML track names, broadcast bext provenance, cue markers.<br>
-          Read and write RF64 files larger than 4 GB.<br>
-          Build info (version, commit, date) shown in the About panel.<br>
-          Stereo pairs with differing names keep both; various fixes.<br>
-          Fix macOS app notarization.'''
-
-[[changelog.items]]
-version = "1.10.0"
-date = "Jun 18 2026"
-notes_html = '''Support plain multichannel WAV files from any field recorder, with iXML track names.<br>
-          DAW session export for Linux (Reaper, Ardour, Audacity).<br>
-          Low disk space warning before extraction.<br>
-          Click the drop zone to open a folder picker.'''
-
-[[changelog.items]]
-version = "1.9.0"
-date = "May 28 2026"
-notes_html = "New stereo pairing logic. Breaking change removes autoStereo flag."
-
-[[changelog.items]]
-version = "1.8.1"
-date = "May 26 2026"
-notes_html = "Properly detect Wing USB stereo source pairs."
-
-[[changelog.items]]
-version = "1.8"
-date = "May 13 2026"
-notes_html = '''Linux: GUI (Qt) and CLI, packaged as .deb (amd64/arm64) and .rpm (x86_64/aarch64).<br>
-          Experimental X32/M32 support.<br>
-          Warning if output folder already exists.'''
-
-[[changelog.items]]
-version = "1.7"
-date = "May 8 2026"
-notes_html = '''Simplified interface.<br>
-          Short filenames and auto-stereo on by default.<br>
-          Preferences window (⌘,): output folder, filename style,
-          update check interval (weekly / monthly / 6 months).<br>
-          CLI: <code>--auto-stereo</code> and <code>--short-names</code> flags;
-          extracts all tracks as mono by default.'''
-
-[[changelog.items]]
-version = "1.6.5"
-date = "May 2 2026"
-notes_html = '''First public release on GitHub.<br>
-          Website moved to romaindalverny.com.'''
-
-[[changelog.items]]
-version = "1.6"
-date = "Apr 24 2026"
-notes_html = '''Byte-exact extraction - no format conversion, no precision loss at any bit depth.<br>
-          DMG installer.<br>
-          Quietly checks for updates.<br>
-          Open extracted session directly in Logic Pro or Reaper.'''
-
-[[changelog.items]]
-version = "1.5"
-date = "Apr 21 2026"
-notes_html = '''Output lands on the Desktop by default (configurable).<br>
-          Session name auto-detected and editable.<br>
-          Short filename option (<code>KICK.wav</code> instead of <code>Session_ch01_KICK.wav</code>).<br>
-          Edit stereo pairs manually before export.<br>
-          Fixed stereo pair detection from Wing snapshot.'''
-
-[[changelog.items]]
-version = "1.2 – 1.4"
-date = "Apr 18–20 2026"
-notes_html = '''Split multichannel sessions into separate tracks.<br>
-          Marker export: WAV cue chunks, CSV, Standard MIDI File
-          (SMF type 0, SMPTE 25 fps; imports in Logic Pro).<br>
-          SE_LOG.bin and Wing snapshot support, drag &amp; drop.<br>
-          Cleaner UI. Split result breakdown shown after export.'''
+version = "1.14.0"
+date = "Dec 7 2026"
+notes_html = '''Tracks keep their Wing channel colors in Reaper and Ardour.<br>
+          Optional, experimental recording check: clipping, dropouts, hum, phase and polarity issues, plus suggested starting gains.<br>
+          Cancel an extraction at any time: nothing half-written is left behind.<br>
+          Ardour sessions keep working after you move the folder.<br>
+          Clearer choice of where tracks go; your recording is never overwritten.<br>
+          Two channels with the same name no longer overwrite each other.<br>
+          Lighter screens: duration and files at a glance, one dot per mono track, two per stereo.'''
 
 [footer]
 text = '''Desgrana &nbsp;·&nbsp;
