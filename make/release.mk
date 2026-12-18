@@ -23,7 +23,7 @@ preflight:
 check-ci:
 	@set -eu; \
 	 SHA=$$(git rev-parse "v$(VERSION)^{commit}"); \
-	 STATUS=$$(gh run list --repo $(GITHUB_REPO) --workflow build.yml --commit $$SHA \
+	 STATUS=$$(gh run list --repo $(GITHUB_REPO) --workflow build.yml --event push --commit $$SHA \
 	   --limit 1 --json conclusion -q '.[0].conclusion'); \
 	 [ "$$STATUS" = "success" ] \
 	   || { echo "✗ build.yml on v$(VERSION) ($$SHA): $${STATUS:-no run}."; exit 1; }; \
@@ -89,7 +89,7 @@ check-builds:
 fetch-artifacts: check-ci
 	mkdir -p dist
 	RUN_ID=$$(gh run list --repo $(GITHUB_REPO) \
-		--workflow build.yml --status success \
+		--workflow build.yml --event push --status success \
 		--commit $$(git rev-parse "v$(VERSION)^{commit}") \
 		--limit 1 --json databaseId -q '.[0].databaseId'); \
 	echo "Fetching from run $$RUN_ID…"; \
