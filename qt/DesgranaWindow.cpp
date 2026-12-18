@@ -25,6 +25,8 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMimeData>
+#include <QPainter>
+#include <QPixmap>
 #include <QProcess>
 #include <QProgressBar>
 #include <QRegularExpression>
@@ -80,10 +82,30 @@ static QString plural(int count, const QString &noun) {
 
 // Snapshot track colors are 0xRRGGBB; uncolored tracks get a neutral dot.
 static const char *kNoColorDot = "#9E9E9E";
-static const qreal kStereoDotSpacing = -5;  // px, pulls the two dots of a pair together
+static const int kDotDiameter = 8;          // px
+static const int kStereoDotGap = 1;         // px between the two dots of a pair
+static const int kMonoDots = 1;
+static const int kStereoDots = 2;
 static const int kTrackRowMarginV = 2;      // px, above and below each track row
 static const int kVisibleTrackRows = 10;
 static const char *kWarningColor = "#FF9500";
+
+// Painted rather than drawn as a glyph: glyph metrics differ per OS font.
+static QPixmap channelDots(const QColor &color, int count, qreal dpr) {
+    const int width = count * kDotDiameter + (count - 1) * kStereoDotGap;
+    QPixmap pixmap(QSize(width, kDotDiameter) * dpr);
+    pixmap.setDevicePixelRatio(dpr);
+    pixmap.fill(Qt::transparent);
+
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+    for (int i = 0; i < count; ++i) {
+        painter.drawEllipse(i * (kDotDiameter + kStereoDotGap), 0, kDotDiameter, kDotDiameter);
+    }
+    return pixmap;
+}
 
 // Hidden files such as .DS_Store don't count.
 static bool isOccupied(const QString &dir) {
@@ -1018,18 +1040,11 @@ void DesgranaWindow::populateChannelList() {
         // One dot per channel, two for a pair, right-aligned against the name.
         auto *dots = new QLabel;
         const int32_t rgb = desgrana_session_channel_color(m_session.get(), ch);
-        const QString color = rgb < 0 ? QString(kNoColorDot)
-                                      : QColor::fromRgb(static_cast<QRgb>(rgb)).name();
-        dots->setText(QString("<span style=\"color: %1\">%2</span>")
-            .arg(color, stereo ? "\xe2\x97\x8f\xe2\x97\x8f" : "\xe2\x97\x8f"));
-        dots->setTextFormat(Qt::RichText);
-
-        QFont dotFont = dots->font();
-        dotFont.setLetterSpacing(QFont::AbsoluteSpacing, kStereoDotSpacing);
-        dots->setFont(dotFont);
+        const QColor color = rgb < 0 ? QColor(kNoColorDot) : QColor::fromRgb(static_cast<QRgb>(rgb));
+        dots->setPixmap(channelDots(color, stereo ? kStereoDots : kMonoDots, devicePixelRatioF()));
 
         dots->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        dots->setFixedWidth(QFontMetrics(dots->font()).horizontalAdvance("\xe2\x97\x8f\xe2\x97\x8f") + 4);
+        dots->setFixedWidth(kStereoDots * kDotDiameter + kStereoDotGap);
         dots->setToolTip(stereo ? "stereo" : "mono");
 
         auto *name  = new QLabel;
