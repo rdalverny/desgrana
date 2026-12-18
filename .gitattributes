@@ -3,3 +3,6 @@
 # the .csv/.txt marker comparisons).
 # Treat the whole fixtures tree as binary.
 desgrana/Tests/fixtures/** -text
+
+# sh chokes on CRLF; Git Bash runs these on the Windows runner.
+*.sh text eol=lf

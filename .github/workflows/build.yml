@@ -162,7 +162,7 @@ jobs:
           cat > desgrana/Sources/Core/BuildInfo.swift <<EOF
           // Generated in CI — do not edit.
           public enum BuildInfo {
-              public static let version = "$(cat VERSION)"
+              public static let version = "$(sh scripts/app-version.sh)"
               public static let gitSHA = "$(git rev-parse HEAD)"
               public static let gitDescribe = "$(git describe --tags --always --dirty)"
               public static let gitDirty = false

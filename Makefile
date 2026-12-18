@@ -2,12 +2,7 @@
 
 NAME           := Desgrana
 VERSION        := $(shell cat VERSION)
-
-# Empty for release builds (CI, sign); set in Makefile.local for local
-# builds, e.g. CHANNEL := dev.rda -> 1.14.1+dev.rda
-CHANNEL        ?=
-# Recursive: picks up a target-specific CHANNEL (see sign).
-APP_VERSION     = $(VERSION)$(if $(CHANNEL),+$(CHANNEL))
+APP_VERSION    := $(shell sh scripts/app-version.sh)
 DATE           := $(shell date +"%B %-d %Y")
 GITHUB_REPO    := rdalverny/desgrana
 GITHUB_BASE    := https://github.com/$(GITHUB_REPO)/releases/download

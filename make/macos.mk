@@ -23,7 +23,8 @@ SPM_APP_PRODUCT := DesgranaApp
 DMG             := $(DIST)/$(NAME)-$(VERSION).dmg
 
 .PHONY: cli-universal app app-universal bundle bundle-universal build build-universal \
-        run sign package shipit release notarize verify-dmg icon dmg-layout
+        run sign package shipit release notarize verify-dmg icon dmg-layout \
+        release-check
 
 cli-universal: buildinfo
 	cd desgrana && swift build -c release --product desgrana --arch arm64 --arch x86_64
@@ -68,8 +69,14 @@ run: build
 	open -a $(NAME)
 
 
-sign: CHANNEL :=
-sign: build-universal
+# Only a clean tagged HEAD gets an official version (no +...).
+release-check:
+	@git diff --quiet && git diff --cached --quiet \
+	   || { echo "✗ Uncommitted changes."; exit 1; }
+	@git describe --exact-match --tags --match "v$(VERSION)" HEAD >/dev/null 2>&1 \
+	   || { echo "✗ HEAD is not tagged v$(VERSION)."; exit 1; }
+
+sign: release-check build-universal
 	codesign --deep --force --options runtime \
 		--entitlements $(ENTITLEMENTS) \
 		--sign "$(SIGN_IDENTITY)" $(KEYCHAIN_OPT) \
