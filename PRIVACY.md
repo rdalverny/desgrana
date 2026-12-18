@@ -4,7 +4,8 @@ Desgrana works strictly offline.
 
 ## Update check
 
-The only network request Desgrana makes is an optional update check.
+The only network request Desgrana makes is an optional update check, off by
+default.
 
 When enabled, it sends a single GET request, once a week, month or six months
 (monthly by default), to:
@@ -40,9 +41,9 @@ In Preferences, "Check for updates automatically":
 
 | Platform | Menu                  | Default |
 | -------- | --------------------- | ------- |
-| macOS    | Desgrana > Settings…  | on      |
-| Linux    | Edit > Preferences…   | on      |
-| Windows  | Tools > Options…      | on      |
+| macOS    | Desgrana > Settings…  | off     |
+| Linux    | Edit > Preferences…   | off     |
+| Windows  | Tools > Options…      | off     |
 
 On Windows, the installer also shows this policy and offers the choice
 ("Check for updates" option).

@@ -38,7 +38,7 @@ Name: "updatecheck"; Description: "Check for updates once a month"; Flags: unche
 Root: HKLM; Subkey: "Software\elephathom"; Flags: uninsdeletekeyifempty
 Root: HKLM; Subkey: "Software\elephathom\Desgrana"; Flags: uninsdeletekeyifempty
 Root: HKLM; Subkey: "Software\elephathom\Desgrana\updateCheck"; ValueType: string; ValueName: "enabled"; ValueData: "false"; Tasks: not updatecheck; Flags: uninsdeletekey
-Root: HKLM; Subkey: "Software\elephathom\Desgrana\updateCheck"; ValueType: none; ValueName: "enabled"; Tasks: updatecheck; Flags: deletevalue uninsdeletekey
+Root: HKLM; Subkey: "Software\elephathom\Desgrana\updateCheck"; ValueType: string; ValueName: "enabled"; ValueData: "true"; Tasks: updatecheck; Flags: uninsdeletekey
 
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs

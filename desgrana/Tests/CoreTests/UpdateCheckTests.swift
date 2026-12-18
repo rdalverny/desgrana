@@ -86,8 +86,8 @@ final class UpdateCheckTests: XCTestCase {
 
     // MARK: - Policy
 
-    func testUnsetSettingsAreDue() {
-        XCTAssertTrue(UpdateCheck.isDue(enabled: nil, intervalDays: nil, lastCheck: nil))
+    func testUnsetSettingsAreNotDue() {
+        XCTAssertFalse(UpdateCheck.isDue(enabled: nil, intervalDays: nil, lastCheck: nil))
     }
 
     func testDisabledIsNeverDue() {
@@ -95,8 +95,8 @@ final class UpdateCheckTests: XCTestCase {
     }
 
     func testDefaultIntervalApplies() {
-        XCTAssertFalse(UpdateCheck.isDue(enabled: nil, intervalDays: nil, lastCheck: daysAgo(29)))
-        XCTAssertTrue(UpdateCheck.isDue(enabled: nil, intervalDays: nil, lastCheck: daysAgo(31)))
+        XCTAssertFalse(UpdateCheck.isDue(enabled: true, intervalDays: nil, lastCheck: daysAgo(29)))
+        XCTAssertTrue(UpdateCheck.isDue(enabled: true, intervalDays: nil, lastCheck: daysAgo(31)))
     }
 
     func testStoredIntervalApplies() {

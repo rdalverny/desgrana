@@ -20,7 +20,7 @@ public protocol UpdateCheckStore {
 
 public enum UpdateCheck {
 
-    public static let defaultEnabled = true
+    public static let defaultEnabled = false
     public static let defaultIntervalDays = 30
 
     public static func isDue(enabled: Bool?, intervalDays: Int?, lastCheck: Date?) -> Bool {
