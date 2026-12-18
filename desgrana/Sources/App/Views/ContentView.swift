@@ -45,7 +45,7 @@ struct ContentView: View {
         .frame(width: windowWidth)
         .fixedSize()
         .onAppear {
-            let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+            let v = BuildInfo.version
             NSApp.windows.first?.title = "Desgrana"
             UserDefaults.standard.set(600, forKey: "NSInitialToolTipDelay")
             handlePendingURL()
@@ -59,7 +59,7 @@ struct ContentView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .checkForUpdatesNow)) { _ in
-            let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+            let v = BuildInfo.version
             Task.detached(priority: .background) {
                 if let info = await UpdateCheck.checkNow(current: v, store: UserDefaultsUpdateStore()) {
                     await MainActor.run {

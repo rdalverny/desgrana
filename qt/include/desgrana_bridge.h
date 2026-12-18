@@ -28,16 +28,16 @@ void desgrana_update_defaults(
 );
 
 /**
- * Fetch the remote version feed and report the result via callback.
+ * Fetch the remote version feed for this build's version and report the
+ * result via callback.
  * Designed to be called from a background thread - blocks until the HTTP
  * response arrives (or the request fails).
  *
  * callback is invoked exactly once:
  *   - latest_version / notes / url are non-NULL when a newer version exists.
- *   - All three are NULL when current is up to date or on network error.
+ *   - All three are NULL when this build is up to date or on network error.
  */
 void desgrana_check_update(
-    const char *current_version,
     void      (*callback)(const char *latest_version,
                           const char *notes,
                           const char *url,

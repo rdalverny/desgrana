@@ -8,7 +8,6 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 
 file(READ "${CMAKE_SOURCE_DIR}/../VERSION" DESGRANA_VERSION)
 string(STRIP "${DESGRANA_VERSION}" DESGRANA_VERSION)
-add_compile_definitions(DESGRANA_VERSION="${DESGRANA_VERSION}")
 
 # The Swift side is consumed as a single shared library (SwiftPM .dynamic
 # product, built from Sources/BridgeC). It exposes the C ABI (@_cdecl) and pulls

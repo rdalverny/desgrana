@@ -33,7 +33,8 @@ public func desgrana_update_defaults(
     outIntervalDays.pointee = Int32(UpdateCheck.defaultIntervalDays)
 }
 
-/// Fetches the remote version feed and reports the result via `callback`.
+/// Fetches the remote version feed for this build's version and reports the
+/// result via `callback`.
 /// Designed to be called from a background thread - blocks until the HTTP
 /// response is received (or times out / errors).
 ///
@@ -42,7 +43,6 @@ public func desgrana_update_defaults(
 ///   - All three are nil when the current version is up to date (or on error).
 @_cdecl("desgrana_check_update")
 public func desgrana_check_update(
-    _ current: UnsafePointer<CChar>,
     _ callback: @convention(c) (
         UnsafePointer<CChar>?,   // latest version, or nil
         UnsafePointer<CChar>?,   // release notes, or nil
@@ -51,7 +51,6 @@ public func desgrana_check_update(
     ) -> Void,
     _ userData: UnsafeMutableRawPointer?
 ) {
-    let currentStr = String(cString: current)
     // Convert async → sync. The box + semaphore pattern is intentional:
     // the semaphore provides the memory barrier that makes the write in the
     // Task visible to the read below.
@@ -59,7 +58,7 @@ public func desgrana_check_update(
     let box  = Box()
     let sema = DispatchSemaphore(value: 0)
     Task.detached {
-        box.value = await fetchUpdate(current: currentStr)
+        box.value = await fetchUpdate(current: BuildInfo.version)
         sema.signal()
     }
     sema.wait()

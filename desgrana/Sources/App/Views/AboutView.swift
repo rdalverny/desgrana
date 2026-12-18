@@ -5,7 +5,7 @@ import DesgranaCore
 
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
-    private let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+    private let version = BuildInfo.version
 
     var body: some View {
         VStack(spacing: 20) {

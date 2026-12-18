@@ -68,6 +68,7 @@ run: build
 	open -a $(NAME)
 
 
+sign: CHANNEL :=
 sign: build-universal
 	codesign --deep --force --options runtime \
 		--entitlements $(ENTITLEMENTS) \

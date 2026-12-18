@@ -1181,7 +1181,6 @@ void DesgranaWindow::checkForUpdate() {
     // on a background thread and marshal the result back to the main thread.
     QThread *thread = QThread::create([this]() {
         desgrana_check_update(
-            DESGRANA_VERSION,
             [](const char *latest, const char * /*notes*/, const char *url, void *ud) {
                 if (!latest) return;
                 auto *win      = static_cast<DesgranaWindow *>(ud);
