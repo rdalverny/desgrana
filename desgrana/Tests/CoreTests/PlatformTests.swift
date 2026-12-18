@@ -35,6 +35,20 @@ final class PlatformTests: XCTestCase {
         XCTAssertEqual(Platform.windowsVersion(build: 26100), "11")
     }
 
+    func testWindowsRelease() {
+        XCTAssertEqual(Platform.windowsRelease(build: 26100), "11 build 26100")
+    }
+
+    // MARK: - macOS
+
+    func testMacOSReleaseDropsZeroPatch() {
+        XCTAssertEqual(Platform.macOSRelease(major: 15, minor: 2, patch: 0), "15.2")
+    }
+
+    func testMacOSReleaseKeepsPatch() {
+        XCTAssertEqual(Platform.macOSRelease(major: 15, minor: 2, patch: 1), "15.2.1")
+    }
+
     // MARK: - Linux
 
     func testLinuxDebian() {
@@ -55,5 +69,33 @@ final class PlatformTests: XCTestCase {
 
     func testLinuxWithoutVersion() {
         XCTAssertEqual(Platform.linuxVersion(osRelease: "ID=arch"), "arch")
+    }
+
+    func testLinuxReleaseDebian() {
+        let osRelease = """
+            NAME="Debian GNU/Linux"
+            VERSION_ID="12"
+            """
+        XCTAssertEqual(Platform.linuxRelease(osRelease: osRelease), "Debian GNU/Linux 12")
+    }
+
+    func testLinuxReleaseWithoutVersion() {
+        XCTAssertEqual(Platform.linuxRelease(osRelease: "NAME=\"Arch Linux\""), "Arch Linux")
+    }
+
+    func testLinuxReleaseWithoutName() {
+        XCTAssertEqual(Platform.linuxRelease(osRelease: "VERSION_ID=1"), "Linux 1")
+    }
+
+    // MARK: - User-Agent
+
+    func testFamilyMatchesHost() {
+        #if os(macOS)
+        XCTAssertEqual(Platform.family, "macOS")
+        #elseif os(Windows)
+        XCTAssertEqual(Platform.family, "Windows")
+        #elseif os(Linux)
+        XCTAssertEqual(Platform.family, "Linux")
+        #endif
     }
 }

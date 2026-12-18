@@ -5,6 +5,18 @@ import XCTest
 
 final class UpdateCheckTests: XCTestCase {
 
+    // MARK: - User-Agent
+
+    func testUserAgentFormat() {
+        let ua = userAgent(version: "1.4.0", family: "Linux", release: "Debian GNU/Linux 12",
+                           arch: "x86_64", language: "fr")
+        XCTAssertEqual(ua, "Desgrana/1.4.0 (Linux; Debian GNU/Linux 12; x86_64; fr)")
+    }
+
+    func testUserAgentForHost() {
+        XCTAssertTrue(userAgent(version: "1.4.0").hasPrefix("Desgrana/1.4.0 ("))
+    }
+
     // MARK: - Basic ordering
 
     func testOlderVersionIsNewer() {
