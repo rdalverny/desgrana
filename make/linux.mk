@@ -60,7 +60,7 @@ test-image:
 test-debian:
 	$(DOCKER) run --rm \
 		--platform linux/$(ARCH) \
-		-e DESGRANA_VERSION=$(VERSION) \
+		-e DESGRANA_VERSION=$(APP_VERSION) \
 		-v "$(PWD)/dist":/pkgs:ro \
 		-v "$(PWD)/desgrana/Tests":/tests:ro \
 		desgrana-tester \

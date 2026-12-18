@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 from dataclasses import dataclass, field
 
 # ── Constants ─────────────────────────────────────────────────────────────────
@@ -29,14 +30,15 @@ FORMAT_IEEE_FLOAT = 3
 # Full-scale peak per integer depth. 2^(bits-1) - 1 so an amplitude of 1.0 never wraps.
 INT_PEAK = {16: 2**15 - 1, 24: 2**23 - 1, 32: 2**31 - 1}
 
-# Project version, for the prov chunk check. Read from $DESGRANA_VERSION when set
-# (e.g. in the .deb test container, where repo-root VERSION isn't mounted),
-# otherwise from the repo-root VERSION file (three levels up: regression/ -> Tests/
+# Version the binary reports, for the bext check. Read from $DESGRANA_VERSION when
+# set (e.g. in the .deb test container, where the repo isn't mounted), otherwise
+# from scripts/app-version.sh (repo root is three levels up: regression/ -> Tests/
 # -> desgrana/ -> beriwave/).
 _REPO_ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "..")
-EXPECTED_VERSION = os.environ.get("DESGRANA_VERSION") or open(
-    os.path.join(_REPO_ROOT, "VERSION"), encoding="utf-8"
-).read().strip()
+EXPECTED_VERSION = os.environ.get("DESGRANA_VERSION") or subprocess.run(
+    ["sh", os.path.join(_REPO_ROOT, "scripts", "app-version.sh")],
+    capture_output=True, text=True, check=True,
+).stdout.strip()
 
 # ── Dataclasses ───────────────────────────────────────────────────────────────
 
