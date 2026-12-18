@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.14.1] - 2026-12-18
+
+Privacy:
+
+- Update check is now off by default on all platforms; the Windows
+  installer option writes the choice explicitly.
+- Update check identifies itself as Desgrana with the OS, its version and
+  the system language, instead of a generic curl User-Agent on Windows
+  and Linux.
+
+Fixes & internal:
+
+- Windows/Linux: track color dots no longer clipped.
+- Release: show notarytool output when notarization fails.
+
 ## [1.14.0] - 2026-12-07
 
 Features:

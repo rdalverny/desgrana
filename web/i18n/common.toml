@@ -3,7 +3,7 @@ canonical_base = "https://romaindalverny.com"
 site_name      = "Romain d'Alverny"
 author_url     = "https://romaindalverny.com/"
 
-version       = "1.14.0"
+version       = "1.14.1"
 download_date = "2026-12-07"
 
 macos_req   = "13+"
